@@ -2,6 +2,7 @@ import { globalScene } from "#app/global-scene";
 import { TextStyle } from "#enums/text-style";
 import { addTextObject } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
+import { fixedInt } from "#utils/common";
 import { AP_ITEM_ICON_TEXTURE } from "./ap-icon";
 
 /** One item sent to the multiworld by a check */
@@ -20,9 +21,10 @@ const LINE_HEIGHT = 10;
 const ICON_SIZE = 8;
 /** Lines shown at most in one panel (the others follow in the next one) */
 const MAX_LINES = 5;
-/** Display time of a panel: a base time plus a little per line */
-const BASE_DURATION_MS = 3500;
-const LINE_DURATION_MS = 700;
+/** Display time of a panel, whatever the game speed */
+const DISPLAY_DURATION_MS = 5000;
+/** Slide in / out time, whatever the game speed */
+const SLIDE_DURATION_MS = 400;
 
 interface ApSentPanel {
   title: string;
@@ -96,17 +98,17 @@ export class ArchipelagoCheckBar extends Phaser.GameObjects.Container {
     globalScene.tweens.add({
       targets: this,
       x: globalScene.scaledCanvas.width - WIDTH,
-      duration: 400,
+      duration: fixedInt(SLIDE_DURATION_MS),
       ease: "Sine.easeOut",
     });
-    globalScene.time.delayedCall(BASE_DURATION_MS + LINE_DURATION_MS * panel.entries.length, () => this.hide());
+    globalScene.time.delayedCall(fixedInt(DISPLAY_DURATION_MS), () => this.hide());
   }
 
   private hide(): void {
     globalScene.tweens.add({
       targets: this,
       x: globalScene.scaledCanvas.width,
-      duration: 400,
+      duration: fixedInt(SLIDE_DURATION_MS),
       ease: "Sine.easeIn",
       onComplete: () => {
         this.shown = false;

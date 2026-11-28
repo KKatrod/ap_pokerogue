@@ -22,6 +22,7 @@ import {
   PokemonModifierType,
 } from "#modifiers/modifier-type";
 import { EggData } from "#system/egg-data";
+import type { BiomeLinks } from "#types/biomes";
 import type { DexData } from "#types/dex-data";
 import type { StarterData } from "#types/save-data";
 import { getBiomeName, randSeedInt, randSeedItem } from "#utils/common";
@@ -29,6 +30,7 @@ import { type ApSentEntry, getArchipelagoCheckBar } from "./ap-check-bar";
 import { ArchipelagoClient, ClientStatus, type ConnectedPacket, ItemFlags, type NetworkItem } from "./ap-client";
 import apData from "./ap-data.json";
 import { AP_FATE_SPRITE_DATA_URI, AP_FATE_SPRITE_FRAME, AP_FATE_SPRITE_KEY } from "./ap-fate-sprite";
+import { setApGenerations } from "./ap-generations";
 import { type ApSessionState, apHooks } from "./ap-hooks";
 import { AP_ITEM_ICON_DATA_URI, AP_ITEM_ICON_TEXTURE } from "./ap-icon";
 import {
@@ -650,6 +652,7 @@ export class ArchipelagoManager {
       this.runBonusDelivered.clear();
     }
     this.slotData = connected.slot_data ?? {};
+    setApGenerations(this.getGenerations());
     this.client.setTags(this.isDeathLinkEnabled() ? ["DeathLink"] : []);
     // The full item list (ReceivedItems, index 0) arrives together with Connected, before the profile is loaded
     this.applyReceivedUnlocks();
@@ -747,6 +750,7 @@ export class ArchipelagoManager {
   /** Restores the Classic Pokédex/starters (leaving the Archipelago mode) */
   deactivate(): void {
     this.active = false;
+    setApGenerations(null);
     globalScene.gameData.swapOutArchipelagoProfile();
     this.saveProfile();
   }
@@ -970,6 +974,11 @@ export class ArchipelagoManager {
     return this.receivedItems.some(i => i.item === itemId);
   }
 
+  /** Whether the Map was received (given from the start with `start_with_map`) */
+  hasMap(): boolean {
+    return this.receivedItems.some(i => getApItemDef(i.item)?.key === "MAP");
+  }
+
   /* ---------------------------------------------------------------- Fly Ticket */
 
   hasFlyTicket(): boolean {
@@ -1011,6 +1020,70 @@ export class ArchipelagoManager {
    * Challenge values set in the player's options (`challenges` slot data: challenge name → value).
    * Unknown challenges and values out of range are ignored by the caller.
    */
+  /**
+   * Starters given at the start of the seed (`starting_pokemon` slot data; for older seeds, the Pokémon of the
+   * starting inventory)
+   */
+  getStartingSpecies(): Set<SpeciesId> {
+    const fromSlot: unknown = this.slotData.starting_pokemon;
+    if (Array.isArray(fromSlot)) {
+      return new Set(fromSlot.map(Number) as SpeciesId[]);
+    }
+    const species = new Set<SpeciesId>();
+    for (const item of this.receivedItems) {
+      const def = getApItemDef(item.item);
+      if (item.location < 0 && def?.category === ApItemCategory.POKEMON && def.speciesId) {
+        species.add(def.speciesId);
+      }
+    }
+    return species;
+  }
+
+  /** Biome Sanity: biome placed at each place of the biome map (place → biome), empty without it */
+  getBiomeMap(): Map<BiomeId, BiomeId> {
+    const pairs: unknown = this.active ? this.slotData.biome_map : null;
+    const map = new Map<BiomeId, BiomeId>();
+    if (Array.isArray(pairs)) {
+      for (const pair of pairs) {
+        if (Array.isArray(pair) && pair.length === 2) {
+          map.set(Number(pair[0]) as BiomeId, Number(pair[1]) as BiomeId);
+        }
+      }
+    }
+    return map;
+  }
+
+  /** Biome Sanity: place of the biome map holding the biome (the biome itself without Biome Sanity) */
+  getBiomePlace(biome: BiomeId): BiomeId {
+    for (const [place, placed] of this.getBiomeMap()) {
+      if (placed === biome) {
+        return place;
+      }
+    }
+    return biome;
+  }
+
+  /** Biome Sanity: the links of a place of the biome map, towards the biomes placed at the linked places */
+  mapBiomeLinks(links: BiomeLinks): BiomeLinks {
+    const map = this.getBiomeMap();
+    if (map.size === 0) {
+      return links;
+    }
+    return links.map(link =>
+      Array.isArray(link) ? ([map.get(link[0]) ?? link[0], link[1]] as const) : (map.get(link as BiomeId) ?? link),
+    );
+  }
+
+  /** Generations allowed by the `generations` option (several generations), `null` without it */
+  getGenerations(): number[] | null {
+    const generations: unknown = this.slotData.generations;
+    if (!Array.isArray(generations)) {
+      return null;
+    }
+    const valid = generations.map(Number).filter(gen => Number.isInteger(gen) && gen >= 1 && gen <= 9);
+    return valid.length > 1 ? valid : null;
+  }
+
   getChallengeValues(): { name: string; value: number }[] {
     const challenges: Record<string, unknown> = this.slotData.challenges ?? {};
     return Object.entries(challenges)

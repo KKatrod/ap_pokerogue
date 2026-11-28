@@ -49,9 +49,14 @@ export class SelectBiomePhase extends BattlePhase {
       return;
     }
 
-    const { biomeLinks } = allBiomes.get(currentBiome);
-    const eventBiomeLinks = timedEventManager.getEventBiomeLinks(currentBiome);
-    const allBiomeLinks: BiomeLinks = [...biomeLinks, ...eventBiomeLinks];
+    // Archipelago Biome Sanity: the links of the place of the biome map holding the current biome, towards the
+    // biomes placed at the linked places
+    const place = gameMode.isArchipelago ? archipelago.getBiomePlace(currentBiome) : currentBiome;
+    const { biomeLinks } = allBiomes.get(place);
+    const eventBiomeLinks = timedEventManager.getEventBiomeLinks(place);
+    const allBiomeLinks: BiomeLinks = gameMode.isArchipelago
+      ? archipelago.mapBiomeLinks([...biomeLinks, ...eventBiomeLinks])
+      : [...biomeLinks, ...eventBiomeLinks];
 
     // Archipelago Fly Ticket: with the Map, the biomes already visited are added to the choices
     const hasMap = !!globalScene.findModifier(m => m instanceof MapModifier);
@@ -166,6 +171,8 @@ export class SelectBiomePhase extends BattlePhase {
       blockCancelButton: true,
       inputDelay: 1000,
       yOffset: 48,
+      // Above the message box, with a scroll bar when there are more choices (Fly Ticket)
+      maxOptions: 7,
     } satisfies OptionSelectModeConfig);
   }
 

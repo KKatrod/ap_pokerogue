@@ -1,3 +1,5 @@
+import { AP_START_CURSOR_TEXTURE, ensureApStartCursorTexture } from "#app/archipelago/ap-start-cursor";
+import { archipelago } from "#app/archipelago/archipelago";
 import { PLAYER_PARTY_MAX_SIZE, VALUE_REDUCTION_MAX } from "#app/constants";
 import { eventBus } from "#app/event-bus";
 import { audioManager } from "#app/global-audio-manager";
@@ -195,6 +197,10 @@ export class StarterSelectUiHandler extends MessageUiHandler {
 
   private starterMoveset: StarterMoveset | null;
   private pokerusSpeciesIds: StarterSpeciesId[] = [];
+  /** Archipelago: frames of the starters given at the start of the seed, and those starters */
+  private readonly apStartCursorObjs: Phaser.GameObjects.Image[] = [];
+  private apStartSpeciesIds: Set<number> = new Set();
+  private starterBoxContainer: Phaser.GameObjects.Container;
   private readonly canCycle: CanCycle = {
     ability: false,
     form: false,
@@ -257,6 +263,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
 
     starterBoxContainer.add(this.starterSelectScrollBar);
 
+    this.starterBoxContainer = starterBoxContainer;
     this.pokerusCursorObjs = [];
     for (let i = 0; i < POKERUS_STARTER_COUNT; i++) {
       const cursorObj = globalScene.add //
@@ -579,6 +586,8 @@ export class StarterSelectUiHandler extends MessageUiHandler {
   public override show(args: any[]): boolean {
     this.moveInfoOverlay.clear(); // clear this when removing a menu; the cancel button doesn't seem to trigger this automatically on controllers
     this.pokerusSpeciesIds = getPokerusStarters();
+    this.apStartSpeciesIds =
+      archipelago.isActive && globalScene.gameMode.isArchipelago ? archipelago.getStartingSpecies() : new Set();
 
     this.allowTera = Object.hasOwn(globalScene.gameData.achvUnlocks, achvs.TERASTALLIZE.id);
 
@@ -2550,8 +2559,10 @@ export class StarterSelectUiHandler extends MessageUiHandler {
 
     this.pokerusCursorObjs.forEach(cursor => cursor.setVisible(false));
     this.starterCursorObjs.forEach(cursor => cursor.setVisible(false));
+    this.apStartCursorObjs.forEach(cursor => cursor.setVisible(false));
 
     let pokerusCursorIndex = 0;
+    let apStartCursorIndex = 0;
     this.starterContainers.forEach((container, i) => {
       const offset_i = i + onScreenFirstIndex;
       if (offset_i >= this.filteredStarterIds.length) {
@@ -2583,6 +2594,13 @@ export class StarterSelectUiHandler extends MessageUiHandler {
         container.icon.setTint(0x808080);
       } else {
         container.icon.setTint(0);
+      }
+
+      // Archipelago: starter given at the start of the seed (under the Pokérus frame)
+      if (this.apStartSpeciesIds.has(starterId)) {
+        this.getApStartCursor(apStartCursorIndex++)
+          .setPosition(container.x - 1, container.y + 1)
+          .setVisible(true);
       }
 
       if (this.pokerusSpeciesIds.includes(starterId)) {
@@ -2750,6 +2768,17 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     } else {
       this.resetStarterDetails();
     }
+  }
+
+  /** Frame of a starting starter (Archipelago), created when needed, under the Pokérus frames */
+  private getApStartCursor(index: number): Phaser.GameObjects.Image {
+    while (this.apStartCursorObjs.length <= index) {
+      ensureApStartCursorTexture();
+      const cursorObj = globalScene.add.image(0, 0, AP_START_CURSOR_TEXTURE).setVisible(false).setOrigin(0);
+      this.starterBoxContainer.addAt(cursorObj, this.starterBoxContainer.getIndex(this.pokerusCursorObjs[0]));
+      this.apStartCursorObjs.push(cursorObj);
+    }
+    return this.apStartCursorObjs[index];
   }
 
   private setPartyStarter(starterId: StarterSpeciesId): void {

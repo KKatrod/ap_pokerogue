@@ -55,7 +55,11 @@ export class ArchipelagoGatePhase extends Phase {
 
     // Floor Passes first, then the End Pass (`biome_passes: end_only`) for the last block of floors
     const waitingForEndPass = () => wave + 1 <= archipelago.getMaxWave() && archipelago.isEndPassMissingFor(wave + 1);
-    const showWaiting = () =>
+    // The waiting message ends with a prompt: A (or B) opens the team, to check it while waiting
+    let waitingId = 0;
+    let unlocked = false;
+    const showWaiting = () => {
+      const id = ++waitingId;
       globalScene.ui.showText(
         waitingForEndPass()
           ? apText("gateEndLocked", { wave })
@@ -64,7 +68,20 @@ export class ArchipelagoGatePhase extends Phase {
               have: archipelago.getFloorPassCount(),
               need: archipelago.getPassesNeededFor(wave),
             }),
+        null,
+        () => {
+          // A newer message replaced this one, or the gate opened in the meantime
+          if (id !== waitingId || unlocked || globalScene.phaseManager.getCurrentPhase() !== this) {
+            return;
+          }
+          globalScene.ui.setMode(UiMode.PARTY, PartyUiMode.CHECK, -1, () =>
+            globalScene.ui.setMode(UiMode.MESSAGE).then(() => showWaiting()),
+          );
+        },
+        null,
+        true,
       );
+    };
 
     // The menu stays available while waiting (see `UiInputs.buttonMenu`), to save and quit for instance
     globalScene.disableMenu = false;
@@ -87,6 +104,7 @@ export class ArchipelagoGatePhase extends Phase {
             return;
           }
           if (archipelago.canAdvanceFrom(wave)) {
+            unlocked = true;
             this.pollTimer?.remove();
             this.pollTimer = null;
             audioManager.playSound("se/level_up_fanfare");

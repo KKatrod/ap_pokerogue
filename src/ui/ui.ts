@@ -10,6 +10,7 @@ import { AchvBar } from "#ui/achv-bar";
 import { AchvsUiHandler } from "#ui/achvs-ui-handler";
 import { AdminUiHandler } from "#ui/admin-ui-handler";
 import { AlertModalUiHandler } from "#ui/alert-modal-ui-handler";
+import { ApTrackerUiHandler } from "#ui/ap-tracker-ui-handler";
 import { ArchipelagoConnectUiHandler } from "#ui/archipelago-connect-ui-handler";
 import { SettingsAudioUiHandler } from "#ui/audio-settings-ui-handler";
 import { AutoCompleteUiHandler } from "#ui/autocomplete-ui-handler";
@@ -110,6 +111,7 @@ const noTransitionModes = [
   UiMode.CHANGE_PASSWORD_FORM,
   UiMode.ALERT_MODAL,
   UiMode.ARCHIPELAGO_CONNECT,
+  UiMode.AP_TRACKER,
 ];
 
 // biome-ignore lint/style/useNamingConvention: a unique case (only 2 letters)
@@ -186,6 +188,7 @@ export class UI extends Phaser.GameObjects.Container {
       new ChangePasswordFormUiHandler(),
       new AlertModalUiHandler(),
       new ArchipelagoConnectUiHandler(),
+      new ApTrackerUiHandler(),
     ];
   }
 

@@ -165,7 +165,8 @@ def dex_location_id(species_id: int) -> int:
     return BASE_ID + DEX_LOCATION_OFFSET + species_id
 
 
-def can_reach_biome(state: CollectionState, player: int, target: int, block_count: int = BLOCK_COUNT) -> bool:
+def can_reach_biome(state: CollectionState, player: int, target: int, block_count: int = BLOCK_COUNT,
+                    links: Optional[Dict[int, List[int]]] = None) -> bool:
     """
     Whether a run can get to the biome with the Floor Passes and Biome Passes collected: the biome changes after each
     floor multiple of 10 (block k needs k Floor Passes), only towards unlocked biomes.
@@ -177,7 +178,7 @@ def can_reach_biome(state: CollectionState, player: int, target: int, block_coun
     for _depth in range(max_depth):
         if target in seen:
             return True
-        frontier = {link for biome in frontier for link in BIOME_LINKS.get(biome, [])
+        frontier = {link for biome in frontier for link in (links or BIOME_LINKS).get(biome, [])
                     if link != END_BIOME and link not in seen and state.has(BIOME_PASSES[link], player)}
         if not frontier:
             break
@@ -292,8 +293,13 @@ class PokeRogueWorld(World):
     }
 
     starting_pokemon: List[str]
+    # Biome Sanity: biome placed at each place of the biome map, and the links and depths that follow
+    biome_map: Dict[int, int]
+    biome_links: Dict[int, List[int]]
+    biome_depths: Dict[int, int]
 
     def generate_early(self) -> None:
+        self.shuffle_biomes()
         if self.options.goal.value == Goal.option_pokedex:
             if self.options.dexsanity.value == Dexsanity.option_false:
                 raise OptionError(f"{self.player_name}: the pokedex goal needs the dexsanity option")
@@ -301,6 +307,31 @@ class PokeRogueWorld(World):
         self.starting_pokemon = self.pick_starting_pokemon()
         if self.options.goal.value == Goal.option_pokedex and not self.get_dex_species():
             raise OptionError(f"{self.player_name}: the pokedex goal needs at least one Pokemon in the Dexsanity list")
+
+    def shuffle_biomes(self) -> None:
+        """
+        Biome Sanity: each place of the biome map (but the Town and the End) gets another biome; a biome links to
+        the biomes placed where the biomes linked from its place were, and is as deep as its place
+        """
+        places = [biome_id for biome_id in sorted(BIOME_DEPTHS) if biome_id not in (TOWN_BIOME, END_BIOME)]
+        biomes = list(places)
+        if self.options.biome_sanity.value:
+            self.random.shuffle(biomes)
+        self.biome_map = {TOWN_BIOME: TOWN_BIOME, END_BIOME: END_BIOME, **dict(zip(places, biomes))}
+        self.biome_links = {self.biome_map[place]: [self.biome_map.get(link, link) for link in links]
+                            for place, links in BIOME_LINKS.items() if place in self.biome_map}
+        self.biome_depths = {self.biome_map[place]: depth for place, depth in BIOME_DEPTHS.items()}
+
+    def write_spoiler(self, spoiler_handle) -> None:
+        """Biome Sanity: the biome placed at each place of the biome map"""
+        if not self.options.biome_sanity.value:
+            return
+        spoiler_handle.write(f"\n\nPokeRogue biome map ({self.player_name}):\n")
+        for place in sorted(self.biome_map, key=lambda p: (BIOME_DEPTHS[p], BIOME_NAMES[p])):
+            biome = self.biome_map[place]
+            links = ", ".join(BIOME_NAMES[link] for link in self.biome_links[biome])
+            spoiler_handle.write(f"  {BIOME_NAMES[place]} -> {BIOME_NAMES[biome]} (floors block {BIOME_DEPTHS[place]},"
+                                 f" leads to: {links or '-'})\n")
 
     def uses_biome_passes(self) -> bool:
         """`biome_passes: true`: every biome but the Town and the End needs its pass"""
@@ -324,8 +355,8 @@ class PokeRogueWorld(World):
         if biome_id not in BIOME_DEPTHS:
             return False
         if self.uses_biome_passes() and biome_id in BIOME_PASSES:
-            return can_reach_biome(state, self.player, biome_id, self.get_block_count())
-        return state.has(FLOOR_PASS, self.player, BIOME_DEPTHS[biome_id])
+            return can_reach_biome(state, self.player, biome_id, self.get_block_count(), self.biome_links)
+        return state.has(FLOOR_PASS, self.player, self.biome_depths[biome_id])
 
     def get_dex_species(self) -> List[int]:
         """
@@ -341,10 +372,10 @@ class PokeRogueWorld(World):
         if mode == Dexsanity.option_starters:
             candidates = [POKEMON_SPECIES_ID[name] for name in self.get_usable_pokemon()]
         else:
-            generation = self.options.mono_generation.value
+            generations = self.get_generations()
             mono_type = self.get_mono_type()
             candidates = [species_id for species_id, (_name, gen, types, *_rest) in DEX_BY_ID.items()
-                          if (not generation or gen == generation) and (mono_type is None or mono_type in types)]
+                          if (generations is None or gen in generations) and (mono_type is None or mono_type in types)]
         return sorted(species_id for species_id in candidates
                       if species_id in DEX_BY_ID and species_id not in starting
                       and DEX_BY_ID[species_id][0] not in excluded
@@ -379,7 +410,7 @@ class PokeRogueWorld(World):
 
     def get_biome_depth(self, biome_id: int) -> int:
         """Earliest block where the biome can be visited (the End is forced on the last block)."""
-        return self.get_block_count() - 1 if biome_id == END_BIOME else BIOME_DEPTHS[biome_id]
+        return self.get_block_count() - 1 if biome_id == END_BIOME else self.biome_depths[biome_id]
 
     def get_shop_item_count(self) -> int:
         # The Limited Support challenge can remove the shop
@@ -427,12 +458,21 @@ class PokeRogueWorld(World):
         value = self.options.mono_type.value
         return POKEMON_TYPES[value - 1] if value else None
 
+    def get_generations(self) -> Optional[List[int]]:
+        """Generations usable (Mono Generation, or the Generations option), None without restriction"""
+        if self.options.mono_generation.value:
+            return [self.options.mono_generation.value]
+        generations = sorted(int(key.split("_")[1]) for key in self.options.generations.value)
+        if not generations:
+            raise OptionError(f"{self.player_name}: the generations option needs at least one generation")
+        return None if len(generations) == 9 else generations
+
     def get_usable_pokemon(self) -> List[str]:
-        """Starter Pokemon usable with the Mono Generation / Mono Type challenges."""
-        generation = self.options.mono_generation.value
+        """Starter Pokemon usable with the Mono Generation / Generations / Mono Type challenges."""
+        generations = self.get_generations()
         mono_type = self.get_mono_type()
         return [name for name, _id, _cost in POKEMON
-                if (not generation or POKEMON_INFO[name][0] == generation)
+                if (generations is None or POKEMON_INFO[name][0] in generations)
                 and (mono_type is None or mono_type in POKEMON_INFO[name][1])]
 
     def pick_starting_pokemon(self) -> List[str]:
@@ -550,10 +590,11 @@ class PokeRogueWorld(World):
             pass_ids = {id(item) for item in passes}
             progitempool[:] = [item for item in progitempool if id(item) not in pass_ids]
             world.random.shuffle(passes)  # random order within a depth (the sort below is stable)
-            passes.sort(key=lambda item: BIOME_DEPTHS[BIOME_PASS_IDS[item.name]])
-            middle = max(BIOME_DEPTHS[BIOME_PASS_IDS[item.name]] for item in passes) / 2
-            near = [item for item in passes if BIOME_DEPTHS[BIOME_PASS_IDS[item.name]] <= middle]
-            far = [item for item in passes if BIOME_DEPTHS[BIOME_PASS_IDS[item.name]] > middle]
+            depths = world.biome_depths
+            passes.sort(key=lambda item: depths[BIOME_PASS_IDS[item.name]])
+            middle = max(depths[BIOME_PASS_IDS[item.name]] for item in passes) / 2
+            near = [item for item in passes if depths[BIOME_PASS_IDS[item.name]] <= middle]
+            far = [item for item in passes if depths[BIOME_PASS_IDS[item.name]] > middle]
             progitempool[:0] = near
             progitempool += far
 
@@ -605,7 +646,7 @@ class PokeRogueWorld(World):
                     location = self.add_location(blocks[depth], biome_location_name(BIOME_NAMES[biome_id], floor))
                     if biome_passes and biome_id in BIOME_PASSES:
                         location.access_rule = lambda state, b=biome_id: can_reach_biome(state, self.player, b,
-                                                                                         block_count)
+                                                                                         block_count, self.biome_links)
 
         # Shop items: available from the block of their tier's first floor (over several runs if needed)
         per_tier = self.options.shop_items_per_tier.value
@@ -620,7 +661,7 @@ class PokeRogueWorld(World):
                 for location in region.locations:
                     location.item_rule = lambda item, b=block: not (
                         item.player == self.player and item.name in BIOME_PASS_IDS
-                        and BIOME_DEPTHS[BIOME_PASS_IDS[item.name]] + BIOME_PASS_BLOCK_SLACK < b)
+                        and self.biome_depths[BIOME_PASS_IDS[item.name]] + BIOME_PASS_BLOCK_SLACK < b)
 
         # Dexsanity: obtaining each Pokemon of the list, in a biome where it (or its line) can be met, or on the
         # first floor of the End (which offers any Pokemon not obtained yet)
@@ -719,7 +760,8 @@ class PokeRogueWorld(World):
             "end_pass": self.uses_end_pass(),
             # Challenge values, by name of the game's Challenges enum (0: off)
             "challenges": {
-                "SINGLE_GENERATION": self.options.mono_generation.value,
+                # Several generations: the Mono Generation challenge with the first one, widened by `generations`
+                "SINGLE_GENERATION": (self.get_generations() or [0])[0],
                 "SINGLE_TYPE": self.options.mono_type.value,
                 "LIMITED_SUPPORT": self.options.limited_support.value,
                 "LIMITED_CATCH": self.options.limited_catch.value,
@@ -730,6 +772,9 @@ class PokeRogueWorld(World):
                 "FLIP_STAT": self.options.flip_stat.value,
                 "PASSIVES": self.options.active_passives.value,
             },
+            "generations": self.get_generations() or [],
+            # Biome Sanity: [place, biome] pairs (empty without it)
+            "biome_map": [[place, biome] for place, biome in sorted(self.biome_map.items()) if place != biome],
             "blitz": self.is_blitz(),
             "floor_checks": self.options.floor_checks.value,
             "final_wave": self.get_final_wave(),
@@ -739,6 +784,7 @@ class PokeRogueWorld(World):
             "goal": self.options.goal.value,
             "dexsanity": self.options.dexsanity.value,
             "dexsanity_species": self.get_dex_species(),
+            "starting_pokemon": sorted(POKEMON_SPECIES_ID[name] for name in self.starting_pokemon),
             "trainer_hint_locations": self.get_trainer_hint_locations(),
             **self.get_fate_data(),
         }

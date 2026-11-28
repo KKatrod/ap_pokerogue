@@ -177,6 +177,13 @@ class BiomePasses(Choice):
     default = 0
 
 
+class BiomeSanity(Toggle):
+    """Shuffles the biomes: the paths between them keep their shape, but each place of the biome map (except the
+    Town, always first, and the End, always last) holds another biome. E.g. the Town may lead to the Volcano, which
+    leads to the biomes now placed where the Grass, the Metropolis and the Lake were."""
+    display_name = "Biome Sanity"
+
+
 class BiomePassPriority(DefaultOnToggle):
     """With Biome Passes (true), the generator places the passes of the biomes close to the Town earlier in the multiworld
     than those of the farther biomes, so the biomes come into logic roughly in the order of a run.
@@ -243,6 +250,15 @@ class MonoGeneration(Choice):
     option_gen_8 = 8
     option_gen_9 = 9
     default = 0
+
+
+class Generations(OptionSet):
+    """[Challenge - Starters] Only Pokemon of these generations can be used (the Mono Generation challenge, with
+    several generations). The starting Pokemon, the Pokemon in the pool and the Dexsanity list are taken from them.
+    Keep every generation for no restriction. mono_generation, when set, takes precedence."""
+    display_name = "Generations"
+    valid_keys = [f"gen_{gen}" for gen in range(1, 10)]
+    default = frozenset(valid_keys)
 
 
 class MonoType(Choice):
@@ -381,9 +397,11 @@ class PokeRogueOptions(PerGameCommonOptions):
     katrod_encounter: KatrodEncounter
     biome_passes: BiomePasses
     biome_pass_priority: BiomePassPriority
+    biome_sanity: BiomeSanity
     starter_limit_items: StarterLimitItems
     starter_bonus_unlock: StarterBonusUnlock
     mono_generation: MonoGeneration
+    generations: Generations
     mono_type: MonoType
     limited_support: LimitedSupport
     limited_catch: LimitedCatch

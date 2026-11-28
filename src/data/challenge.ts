@@ -1,3 +1,4 @@
+import { apGenerations } from "#app/archipelago/ap-generations";
 import type { FixedBattleConfig } from "#app/battle";
 import { getRandomTrainerFunc } from "#app/battle";
 import type { GameMode } from "#app/game-mode";
@@ -572,7 +573,15 @@ export abstract class Challenge {
 
 /** Implements a mono generation challenge. */
 export class SingleGenerationChallenge extends Challenge {
+  /** Whether a generation is allowed: this one, or those of the Archipelago `generations` option */
+  private allowsGeneration(generation: number): boolean {
+    return apGenerations.allowed ? apGenerations.allowed.has(generation) : generation === this.value;
+  }
+
   public override get ribbonAwarded(): RibbonFlag {
+    if (apGenerations.allowed) {
+      return 0n;
+    }
     // NOTE: This logic will not work for the eventual mono gen 10 ribbon,
     // as its flag will not be in sequence with the other mono gen ribbons.
     return this.value ? ((RibbonData.MONO_GEN_1 << (BigInt(this.value) - 1n)) as RibbonFlag) : 0n;
@@ -587,7 +596,7 @@ export class SingleGenerationChallenge extends Challenge {
   }
 
   applyStarterChoice(species: PokemonSpecies, isValid: BooleanHolder): boolean {
-    if (species.generation !== this.value) {
+    if (!this.allowsGeneration(species.generation)) {
       isValid.value = false;
       return true;
     }
@@ -596,7 +605,7 @@ export class SingleGenerationChallenge extends Challenge {
 
   applyStarterSelectModify(speciesId: SpeciesId, dexEntry: DexEntry, _starterDataEntry: StarterDataEntry): boolean {
     // Ralts must be male and Snorunt must be female
-    if (this.value === 4) {
+    if (this.value === 4 && !apGenerations.allowed) {
       if (speciesId === SpeciesId.RALTS) {
         dexEntry.caughtAttr &= ~DexAttr.FEMALE;
       }
@@ -615,7 +624,7 @@ export class SingleGenerationChallenge extends Challenge {
       : 0;
     if (
       pokemon.isPlayer()
-      && (baseGeneration !== this.value || (pokemon.isFusion() && fusionGeneration !== this.value))
+      && (!this.allowsGeneration(baseGeneration) || (pokemon.isFusion() && !this.allowsGeneration(fusionGeneration)))
     ) {
       valid.value = false;
       return true;
@@ -624,6 +633,10 @@ export class SingleGenerationChallenge extends Challenge {
   }
 
   applyFixedBattle(waveIndex: number, battleConfig: FixedBattleConfig): boolean {
+    // Several generations (Archipelago): the usual trainers
+    if (apGenerations.allowed) {
+      return false;
+    }
     let trainerTypes: (TrainerType | TrainerType[])[] = [];
     const evilTeamWaves: number[] = [
       ClassicFixedBossWaves.EVIL_GRUNT_1,

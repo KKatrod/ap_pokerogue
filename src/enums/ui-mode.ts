@@ -48,4 +48,6 @@ export enum UiMode {
   CHANGE_PASSWORD_FORM,
   ALERT_MODAL,
   ARCHIPELAGO_CONNECT,
+  /** Archipelago mode: the in-game tracker (from the menu) */
+  AP_TRACKER,
 }

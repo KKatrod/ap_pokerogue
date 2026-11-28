@@ -1,5 +1,7 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser, updateUserInfo } from "#app/account";
+import { apText } from "#app/archipelago/ap-messages";
+import { archipelago } from "#app/archipelago/archipelago";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { handleTutorial, Tutorial } from "#app/tutorial";
@@ -42,6 +44,8 @@ enum MenuOptions {
   GAME_SETTINGS,
   ACHIEVEMENTS,
   STATS,
+  /** Archipelago mode only: the in-game tracker */
+  AP_TRACKER,
   EGG_LIST,
   EGG_GACHA,
   POKEDEX,
@@ -82,6 +86,7 @@ export class MenuUiHandler extends OptionSelectUiHandler {
         },
         { excluded: bypassLogin, options: [MenuOptions.LOG_OUT] },
         { excluded: !globalScene.currentBattle, options: [MenuOptions.SAVE_AND_QUIT] },
+        { excluded: !archipelago.isActive, options: [MenuOptions.AP_TRACKER] },
       ] satisfies ConditionalMenu[];
   }
 
@@ -195,7 +200,10 @@ export class MenuUiHandler extends OptionSelectUiHandler {
       }
 
       return {
-        label: `${i18next.t(`menuUiHandler:${toCamelCase(MenuOptions[option])}`)}`,
+        label:
+          option === MenuOptions.AP_TRACKER
+            ? apText("trackerMenu")
+            : `${i18next.t(`menuUiHandler:${toCamelCase(MenuOptions[option])}`)}`,
         handler: () => this.optionSelected(option),
         keepOpen: true,
         ...conditionalOpts,
@@ -582,6 +590,10 @@ export class MenuUiHandler extends OptionSelectUiHandler {
         break;
       case MenuOptions.STATS:
         ui.setOverlayMode(UiMode.GAME_STATS);
+        success = true;
+        break;
+      case MenuOptions.AP_TRACKER:
+        ui.setOverlayMode(UiMode.AP_TRACKER);
         success = true;
         break;
       case MenuOptions.EGG_LIST:
