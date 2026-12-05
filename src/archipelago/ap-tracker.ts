@@ -141,6 +141,8 @@ class Reach {
   readonly blockCount = archipelago.getFinalWave() / GATE_INTERVAL;
   readonly biomePasses = archipelago.isBiomePassesEnabled();
   readonly hasMap = archipelago.hasMap();
+  /** Fly Ticket with the Map and 2 Floor Passes: see `flyReachable` */
+  readonly canFly = archipelago.hasFlyTicket() && this.hasMap && this.passes >= 2;
   readonly endReachable =
     this.passes >= this.blockCount - 1 && (!archipelago.isEndPassRequired() || archipelago.hasEndPass());
 
@@ -186,12 +188,37 @@ class Reach {
     return this.passes >= (getBiomeDepths().get(biome) ?? Number.POSITIVE_INFINITY);
   }
 
-  /** State of a biome: without Biome Passes, the next biome is random without the Map (out of logic) */
+  /**
+   * Out of logic (the apworld ignores it): with the Fly Ticket, the Map and 2 Floor Passes, a run reaches floor 30
+   * and visits a biome 2 steps away; the next run flies to it from the Town and visits the biomes after it, and so
+   * on. With enough runs, every biome with a path from the Town (through unlocked biomes with Biome Passes) comes up.
+   */
+  flyReachable(target: BiomeId): boolean {
+    if (!this.canFly || target === BiomeId.END) {
+      return false;
+    }
+    const seen = new Set<BiomeId>([BiomeId.TOWN]);
+    const queue: BiomeId[] = [BiomeId.TOWN];
+    while (queue.length > 0 && !seen.has(target)) {
+      for (const link of getBiomeLinks().get(queue.shift()!) ?? []) {
+        if (link !== BiomeId.END && !seen.has(link) && (!this.biomePasses || archipelago.hasBiomePass(link))) {
+          seen.add(link);
+          queue.push(link);
+        }
+      }
+    }
+    return seen.has(target);
+  }
+
+  /**
+   * State of a biome: without Biome Passes, the next biome is random without the Map (out of logic) after the one
+   * right after the Town; the Fly Ticket can also reach it (out of logic)
+   */
   biomeStatus(biome: BiomeId): TrackerStatus {
     if (!this.biomeReachable(biome)) {
-      return "locked";
+      return this.flyReachable(biome) ? "reachable" : "locked";
     }
-    const needsMap = !this.biomePasses && biome !== BiomeId.TOWN && biome !== BiomeId.PLAINS && biome !== BiomeId.END;
+    const needsMap = !this.biomePasses && (getBiomeDepths().get(biome) ?? 0) > 1 && biome !== BiomeId.END;
     return needsMap && !this.hasMap ? "reachable" : "available";
   }
 }
@@ -330,11 +357,14 @@ function getPokedexTab(reach: Reach): TrackerTab {
   return makeTab("pokedex", apText("trackerTabPokedex"), groups, true);
 }
 
-const dexStatus = (done: boolean, reachable: boolean): TrackerStatus => {
+const dexStatus = (done: boolean, reachable: boolean, byFly = false): TrackerStatus => {
   if (done) {
     return "done";
   }
-  return reachable ? "available" : "locked";
+  if (reachable) {
+    return "available";
+  }
+  return byFly ? "reachable" : "locked";
 };
 
 /** The Pokémon of the Dexsanity list, by biome where they can be obtained */
@@ -352,7 +382,7 @@ function groupDexChecks(reach: Reach): { byBiome: Map<number, TrackerCheck[]>; a
     for (const biome of biomes) {
       const reachable = reach.endReachable || reach.biomeReachable(biome as BiomeId);
       const checks = byBiome.get(biome) ?? [];
-      checks.push({ label, status: dexStatus(done, reachable) });
+      checks.push({ label, status: dexStatus(done, reachable, reach.flyReachable(biome as BiomeId)) });
       byBiome.set(biome, checks);
     }
   }
@@ -380,4 +410,88 @@ export function getTrackerTabs(): TrackerTab[] {
     tabs.push(getPokedexTab(reach));
   }
   return tabs.filter(tab => tab.groups.length > 0);
+}
+
+/* --------------------------------------------------------------------------------------------- Biome choices */
+
+/**
+ * What a biome offered when the biome changes holds:
+ * - `checks`: checks in logic left in the biome (its floors, Pokémon of the Dexsanity met there);
+ * - `leads`: none left, but it leads to a biome in logic with checks left (reached before the floor passes stop);
+ * - `empty`: nothing left on this way;
+ * - `outOfLogic`: the biome is not in logic (e.g. flown to with the Fly Ticket too early).
+ */
+export type BiomeChoiceHint = "checks" | "leads" | "empty" | "outOfLogic";
+
+/** @param nextWave - First floor of the biome to choose */
+export function getBiomeChoiceHints(choices: readonly BiomeId[], nextWave: number): Map<BiomeId, BiomeChoiceHint> {
+  const hints = new Map<BiomeId, BiomeChoiceHint>();
+  if (!archipelago.isActive) {
+    return hints;
+  }
+  const reach = new Reach();
+  const withFloors = archipelago.getLocationMode() !== ApLocationMode.FLOORS;
+  const dexLeft = new Set<number>();
+  const dexMode = archipelago.getDexsanityMode();
+  if (dexMode !== ApDexsanityMode.OFF) {
+    for (const speciesId of archipelago.getDexsanitySpecies()) {
+      if (!archipelago.isLocationChecked(getDexLocationId(speciesId))) {
+        for (const biome of getDexBiomes(speciesId, dexMode)) {
+          dexLeft.add(biome);
+        }
+      }
+    }
+  }
+  const hasChecksLeft = (biome: BiomeId): boolean => {
+    if (dexLeft.has(biome)) {
+      return true;
+    }
+    if (!withFloors) {
+      return false;
+    }
+    const floors = biome === BiomeId.END ? GATE_INTERVAL - 1 : GATE_INTERVAL;
+    for (let floor = 1; floor <= floors; floor++) {
+      if (!archipelago.isLocationChecked(getBiomeLocationId(biome, floor))) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const inLogicWithChecks = (biome: BiomeId) => reach.biomeStatus(biome) === "available" && hasChecksLeft(biome);
+
+  // The biomes after the one chosen, block by block, while the floor passes let the run go on
+  const firstBlock = Math.floor((nextWave - 1) / GATE_INTERVAL);
+  const lastBlock = Math.min(reach.passes, reach.blockCount - 2);
+  const leadsToChecks = (start: BiomeId): boolean => {
+    const seen = new Set<BiomeId>([start]);
+    let frontier: BiomeId[] = [start];
+    for (let block = firstBlock + 1; block <= lastBlock && frontier.length > 0; block++) {
+      const next: BiomeId[] = [];
+      for (const biome of frontier) {
+        for (const link of getBiomeLinks().get(biome) ?? []) {
+          if (link === BiomeId.END || seen.has(link) || (reach.biomePasses && !archipelago.hasBiomePass(link))) {
+            continue;
+          }
+          if (inLogicWithChecks(link)) {
+            return true;
+          }
+          seen.add(link);
+          next.push(link);
+        }
+      }
+      frontier = next;
+    }
+    return false;
+  };
+
+  for (const biome of choices) {
+    if (reach.biomeStatus(biome) !== "available") {
+      hints.set(biome, "outOfLogic");
+    } else if (hasChecksLeft(biome)) {
+      hints.set(biome, "checks");
+    } else {
+      hints.set(biome, leadsToChecks(biome) ? "leads" : "empty");
+    }
+  }
+  return hints;
 }

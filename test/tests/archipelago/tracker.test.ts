@@ -1,4 +1,4 @@
-import { getTrackerTabs, type TrackerTab } from "#app/archipelago/ap-tracker";
+import { getBiomeChoiceHints, getTrackerTabs, type TrackerTab } from "#app/archipelago/ap-tracker";
 import {
   ApDexsanityMode,
   ApLocationMode,
@@ -20,6 +20,7 @@ interface Seed {
   biomePasses?: boolean;
   receivedBiomePasses?: BiomeId[];
   map?: boolean;
+  fly?: boolean;
   checked?: number[];
   shopCount?: number;
   dexsanity?: ApDexsanityMode;
@@ -41,6 +42,7 @@ function useSeed(seed: Seed): void {
   vi.spyOn(archipelago, "isEndPassRequired").mockReturnValue(false);
   vi.spyOn(archipelago, "hasEndPass").mockReturnValue(false);
   vi.spyOn(archipelago, "hasMap").mockReturnValue(seed.map ?? false);
+  vi.spyOn(archipelago, "hasFlyTicket").mockReturnValue(seed.fly ?? false);
   vi.spyOn(archipelago, "getShopItemCount").mockReturnValue(seed.shopCount ?? 0);
   vi.spyOn(archipelago, "getShopItemsPerTier").mockReturnValue(10);
   vi.spyOn(archipelago, "getShopTierWaves").mockReturnValue([1, 21, 51, 81, 111, 141, 171]);
@@ -165,5 +167,48 @@ describe("Archipelago - in-game tracker", () => {
     expect(checks.some(c => c.status === "done")).toBe(true);
     expect(checks.some(c => c.status !== "done")).toBe(true);
     expect(pokedex.groups.every(g => g.total > 0)).toBe(true);
+  });
+
+  it("shows the biomes reached with the Fly Ticket out of logic (Map and 2 Floor Passes)", () => {
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 2, map: true });
+    const lockedLabels = tab(getTrackerTabs(), "biomes")
+      .groups.filter(g => g.status === "locked" && g.label !== getBiomeName(BiomeId.END))
+      .map(g => g.label);
+    expect(lockedLabels.length).toBeGreaterThan(0);
+
+    vi.restoreAllMocks();
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 2, map: true, fly: true });
+    let biomes = tab(getTrackerTabs(), "biomes");
+    for (const label of lockedLabels) {
+      expect(group(biomes, label).status).toBe("reachable");
+    }
+    // The End still needs all the passes
+    expect(group(biomes, getBiomeName(BiomeId.END)).status).toBe("locked");
+
+    // Not with a single Floor Pass
+    vi.restoreAllMocks();
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 1, map: true, fly: true });
+    biomes = tab(getTrackerTabs(), "biomes");
+    expect(group(biomes, lockedLabels[0]).status).toBe("locked");
+  });
+
+  it("colors the biome choices: checks left, leads to checks, emptied, out of logic", () => {
+    const plainsDone = Array.from({ length: 10 }, (_, i) => getBiomeLocationId(BiomeId.PLAINS, i + 1));
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5, map: true });
+    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("checks");
+
+    vi.restoreAllMocks();
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5, map: true, checked: plainsDone });
+    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("leads");
+
+    // No Floor Pass left to go further
+    vi.restoreAllMocks();
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 1, map: true, checked: plainsDone });
+    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("empty");
+
+    // Without the Map, the biomes after the Plains are out of logic
+    vi.restoreAllMocks();
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5 });
+    expect(getBiomeChoiceHints([BiomeId.GRASS], 21).get(BiomeId.GRASS)).toBe("outOfLogic");
   });
 });

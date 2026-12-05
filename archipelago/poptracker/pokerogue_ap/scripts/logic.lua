@@ -144,17 +144,49 @@ local function biome_passes_enabled()
     return count("biome_passes") > 0
 end
 
--- Biome floors are reachable with the Floor Passes of their block, and in logic with:
+-- Fly Ticket (with the Map): the biomes already visited are offered when the biome changes. With 2 Floor Passes,
+-- a run reaches floor 30 (Town, then two biomes), so a biome 2 steps away gets visited; the next run flies to it
+-- from the Town and visits the biomes after it, and so on: with enough runs, every biome with a path from the Town
+-- can be reached (with biome_passes: through unlocked biomes only). The apworld ignores this (out of logic only).
+local function fly_reachable(biome_id)
+    if count("fly_ticket") == 0 or count("map") == 0 or count("pass") < 2 then
+        return false
+    end
+    local passes_needed = biome_passes_enabled()
+    local seen = { [TOWN_BIOME] = true }
+    local frontier = { TOWN_BIOME }
+    while #frontier > 0 do
+        local next_frontier = {}
+        for _, biome in ipairs(frontier) do
+            for _, link in ipairs(BIOME_LINKS[biome] or {}) do
+                if link ~= END_BIOME and not seen[link] and (not passes_needed or has_biome_pass(link)) then
+                    seen[link] = true
+                    table.insert(next_frontier, link)
+                end
+            end
+        end
+        frontier = next_frontier
+    end
+    return seen[biome_id] == true
+end
+
+-- Biome floors are reachable with the Floor Passes of their block (or out of logic with the Fly Ticket), and in
+-- logic with:
 -- * the biome_passes option: the apworld rule (Floor Passes and the Biome Passes of a path from the Town); a biome
 --   without such a path cannot come up at all;
 -- * no option: the Map after the Plains (tracker-only rule: without the Map the next biome is random, so the
 --   floors are a sequence break)
-function biome_reachable(biome_id)
-    biome_id = tonumber(biome_id)
+-- Without the Fly Ticket (the rule of the apworld)
+local function biome_reachable_by_floors(biome_id)
     if biome_passes_enabled() then
         return can_reach_biome(biome_id)
     end
     return count("pass") >= BIOME_DEPTHS[biome_id]
+end
+
+function biome_reachable(biome_id)
+    biome_id = tonumber(biome_id)
+    return biome_reachable_by_floors(biome_id) or fly_reachable(biome_id)
 end
 
 function biome_in_logic(biome_id)
@@ -192,7 +224,7 @@ end
 
 -- Same as the Dexsanity rule of the apworld: a biome where the Pokemon is met can be reached, or the End (its
 -- first floor offers any Pokemon not obtained yet)
-function dex_box_reachable(biome_id)
+function dex_box_in_logic(biome_id)
     if end_reachable() then
         return true
     end
@@ -203,7 +235,12 @@ function dex_box_reachable(biome_id)
     if biome_id == TOWN_BIOME then
         return true
     end
-    return biome_reachable(biome_id)
+    return biome_reachable_by_floors(biome_id)
+end
+
+-- Also out of logic with the Fly Ticket
+function dex_box_reachable(biome_id)
+    return dex_box_in_logic(biome_id) or (biome_id ~= "any" and fly_reachable(tonumber(biome_id)))
 end
 
 -- Shop items ---------------------------------------------------------------------------------------------------

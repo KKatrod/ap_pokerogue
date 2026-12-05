@@ -34,7 +34,14 @@ import { addTextObject } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
 import i18next from "i18next";
 import { apText } from "./ap-messages";
-import { ApItemCategory, type ApPendingDelivery, archipelago } from "./archipelago";
+import {
+  ApItemCategory,
+  type ApItemCount,
+  type ApPendingDelivery,
+  archipelago,
+  formatItemCounts,
+  getItemCount,
+} from "./archipelago";
 
 /**
  * Blocks the progression past a floor multiple of 10 until enough "Progressive Floor Pass" items were received.
@@ -143,7 +150,7 @@ export class ArchipelagoReceivePhase extends Phase {
   /** Run start handled before the team is sent out: the DNA Splicers can be used right away */
   private readonly beforeSummon: boolean;
   private queue: ApPendingDelivery[] = [];
-  private messages: string[] = [];
+  private messages: ApMessage[] = [];
 
   constructor(runStart = false, beforeSummon = false) {
     super();
@@ -169,18 +176,20 @@ export class ArchipelagoReceivePhase extends Phase {
   }
 
   private prepare(): void {
-    this.messages = archipelago.consumeAnnouncements();
+    this.messages = archipelago.consumeAnnouncements().map(text => ({ text }));
     if (this.runStart) {
       const kept = archipelago.grantKeptItems();
       if (kept.length > 0) {
-        this.messages.push(apText("keptItems", { items: kept.join(", ") }));
+        this.messages.push({ text: apText("keptItems", { items: formatItemCounts(kept) }) });
       }
     }
-    this.queue = archipelago.getPendingDeliveries();
+    let queue = archipelago.getPendingDeliveries();
     if (this.runStart && !this.beforeSummon) {
       // Fusing Pokémon in the middle of a battle is not supported: DNA Splicers wait for the end of the floor
-      this.queue = this.queue.filter(delivery => !BETWEEN_FLOORS_ITEMS.has(delivery.def.key));
+      queue = queue.filter(delivery => !BETWEEN_FLOORS_ITEMS.has(delivery.def.key));
     }
+    // The items needing no choice are handed out at once and summed up; those to give to a Pokémon follow
+    this.queue = this.deliverWithoutChoice(queue);
 
     if (this.messages.length === 0 && this.queue.length === 0) {
       this.end();
@@ -190,47 +199,109 @@ export class ArchipelagoReceivePhase extends Phase {
     globalScene.ui.setMode(UiMode.MESSAGE).then(() => this.showNextMessage());
   }
 
+  /**
+   * Hands out the items that need no choice: a single message per sender lists them (the same items merged), and
+   * a single message lists those converted into money (full stack, no Pokémon to hold or use them).
+   * @returns The items to give to a Pokémon, in their order
+   */
+  private deliverWithoutChoice(queue: ApPendingDelivery[]): ApPendingDelivery[] {
+    const withChoice: ApPendingDelivery[] = [];
+    /** Items received, by sender (`null`: this player) */
+    const received = new Map<string | null, ApItemCount[]>();
+    const sold: ApItemCount[] = [];
+    let eggAdded = false;
+    let eggLost = false;
+    const receive = (delivery: ApPendingDelivery, item: ApItemCount) => {
+      const sender = archipelago.getSenderName(delivery.item);
+      received.set(sender, [...(received.get(sender) ?? []), item]);
+    };
+
+    for (const delivery of queue) {
+      if (delivery.def.category === ApItemCategory.EGG) {
+        archipelago.markDelivered(delivery);
+        const added = archipelago.addEgg(delivery.def);
+        eggAdded ||= added;
+        eggLost ||= !added;
+        receive(delivery, getItemCount(null, delivery.def.name));
+        continue;
+      }
+      const type = archipelago.resolveModifierType(delivery.def);
+      if (!type) {
+        // Unknown item for this game version: dropped
+        archipelago.markDelivered(delivery);
+        continue;
+      }
+      const toMoney =
+        // No Pokémon can hold one more of this held item
+        (type instanceof PokemonHeldItemModifierType
+          && !globalScene.getPlayerParty().some(p => !type.selectFilter?.(p)))
+        // A healing item none of the Pokémon needs (full HP / PP, no status...)
+        || (delivery.def.category === ApItemCategory.CONSUMABLE && isUselessConsumable(type, delivery.def.key));
+      if (!toMoney && (type instanceof FusePokemonModifierType || type instanceof PokemonModifierType)) {
+        withChoice.push(delivery);
+        continue;
+      }
+      archipelago.markDelivered(delivery);
+      receive(delivery, getItemCount(type, delivery.def.name));
+      const modifier = toMoney ? null : type.newModifier();
+      if (toMoney || (modifier && archipelago.isStackFull(modifier))) {
+        archipelago.grantMoneyInstead(true);
+        sold.push(getItemCount(type, delivery.def.name));
+      } else if (modifier) {
+        globalScene.addModifier(modifier, true, false);
+      }
+    }
+    globalScene.updateModifiers(true, true);
+
+    for (const [sender, items] of received) {
+      const list = formatItemCounts(items);
+      this.messages.push({
+        text:
+          sender === null
+            ? apText(items.length > 1 ? "receivedOwnList" : "receivedOwn", { item: list })
+            : apText("received", { item: list, player: sender }),
+        sound: "se/item_fanfare",
+      });
+    }
+    if (eggAdded) {
+      this.messages.push({ text: apText("eggReceived") });
+    }
+    if (eggLost) {
+      this.messages.push({ text: apText("eggListFull"), sound: "se/error" });
+    }
+    if (sold.length > 0) {
+      this.messages.push({ text: apText("itemsSold", { items: formatItemCounts(sold) }), sound: "se/buy" });
+    }
+    return withChoice;
+  }
+
   private showNextMessage(): void {
     const message = this.messages.shift();
     if (!message) {
       this.deliverNext();
       return;
     }
-    globalScene.ui.showText(message, null, () => this.showNextMessage(), null, true);
+    if (message.sound) {
+      audioManager.playSound(message.sound);
+    }
+    globalScene.ui.showText(message.text, null, () => this.showNextMessage(), null, true);
   }
 
+  /** The items to give to a Pokémon, one at a time */
   private deliverNext(): void {
     const delivery = this.queue.shift();
     if (!delivery) {
       this.end();
       return;
     }
-
-    if (delivery.def.category === ApItemCategory.EGG) {
-      archipelago.markDelivered(delivery);
-      const added = archipelago.addEgg(delivery.def);
-      const message = archipelago.getReceivedMessage(delivery.item, delivery.def);
-      audioManager.playSound(added ? "se/item_fanfare" : "se/error");
-      globalScene.ui.showText(
-        `${message}\n${apText(added ? "eggReceived" : "eggListFull")}`,
-        null,
-        () => this.deliverNext(),
-        null,
-        true,
-      );
-      return;
-    }
-
     const type = archipelago.resolveModifierType(delivery.def);
+    archipelago.markDelivered(delivery);
     if (!type) {
-      // Unknown item for this game version: drop it instead of blocking the queue
-      archipelago.markDelivered(delivery);
       this.deliverNext();
       return;
     }
     const message = archipelago.getReceivedMessage(delivery.item, delivery.def);
     if (type instanceof FusePokemonModifierType) {
-      archipelago.markDelivered(delivery);
       if (globalScene.getPlayerParty().length < 2) {
         // Nothing to fuse: the item is lost for this run
         audioManager.playSound("se/error");
@@ -240,60 +311,11 @@ export class ArchipelagoReceivePhase extends Phase {
       globalScene.ui.showText(`${message}\n${apText("chooseFusion")}`, null, () => this.selectFusion(type), null, true);
       return;
     }
-
-    if (
-      type instanceof PokemonHeldItemModifierType
-      && !globalScene.getPlayerParty().some(p => !type.selectFilter?.(p))
-    ) {
-      // No Pokémon can hold one more of this item: it is converted into money
-      archipelago.markDelivered(delivery);
-      this.giveMoneyInstead(message, type.name);
-      return;
-    }
-
-    if (delivery.def.category === ApItemCategory.CONSUMABLE && isUselessConsumable(type, delivery.def.key)) {
-      // A healing item none of the Pokémon needs (full HP / PP, no status...): converted into money
-      archipelago.markDelivered(delivery);
-      this.giveMoneyInstead(message, type.name, "itemUselessToMoney");
-      return;
-    }
-
-    if (type instanceof PokemonModifierType) {
-      // An item is offered only once: it is consumed even if the player declines it or no Pokémon can use it
-      archipelago.markDelivered(delivery);
-      globalScene.ui.showText(
-        `${message}\n${apText("chooseTarget", { item: type.name })}`,
-        null,
-        () => this.selectTarget(type),
-        null,
-        true,
-      );
-      return;
-    }
-
-    const modifier = type.newModifier();
-    archipelago.markDelivered(delivery);
-    if (modifier && archipelago.isStackFull(modifier)) {
-      // Already held as many times as possible: converted into money
-      this.giveMoneyInstead(message, type.name);
-      return;
-    }
-    globalScene.addModifier(modifier, false, true);
-    audioManager.playSound("se/item_fanfare");
-    globalScene.ui.showText(message, null, () => this.deliverNext(), null, true);
-  }
-
-  private giveMoneyInstead(
-    message: string,
-    itemName: string,
-    reason: "itemConvertedToMoney" | "itemUselessToMoney" = "itemConvertedToMoney",
-  ): void {
-    archipelago.grantMoneyInstead();
-    audioManager.playSound("se/buy");
+    // An item is offered only once: it is consumed even if the player declines it or no Pokémon can use it
     globalScene.ui.showText(
-      `${message}\n${apText(reason, { item: itemName })}`,
+      `${message}\n${apText("chooseTarget", { item: type.name })}`,
       null,
-      () => this.deliverNext(),
+      () => this.selectTarget(type),
       null,
       true,
     );
@@ -439,6 +461,12 @@ const ITEM_IN_USE_MAX_WIDTH = 124;
 
 /** Items handed out between two floors only, never at the first battle turn of a run */
 const BETWEEN_FLOORS_ITEMS = new Set(["DNA_SPLICERS"]);
+
+/** A message of the receive phase, with the sound played with it */
+interface ApMessage {
+  text: string;
+  sound?: string;
+}
 
 /** Longest wait (ms) for the server to confirm the locations just checked */
 const CHECK_REPLY_TIMEOUT_MS = 2000;

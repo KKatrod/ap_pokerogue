@@ -353,20 +353,20 @@ class FateEncounter(DefaultOnToggle):
     """Once per run, Archipelakazam offers to "see the fate" (Mystery Encounter, floors 41-99, or 21-49 with Blitz).
     Choices: where one of your Floor / Biome Passes is, when a rare progression item of another player is found,
     which players should reach their goal first and last according to the generation (spoiler) order, or a region of
-    another player's world holding such an item (how many progression items it holds, and the name of one of them).
+    another player's world (how many progression items it holds; the biggest regions first, varying the players).
     Each run gives a different pass hint and a different item hint."""
     display_name = "Fate Encounter"
 
 
 class KatrodEncounter(DefaultOnToggle):
-    """Katrod, a trainer full of passions, may block your way (rare Mystery Encounter, at most once per run): a rant
+    """Katrod, a trainer full of passions, may block your way (Mystery Encounter, in about 1 run out of 8): a rant
     on Marx and Gramsci, a randomizer diatribe, a debate turning into a battle, or a coffee."""
     display_name = "Katrod Encounter"
 
 
 class TrainerHints(DefaultOnToggle):
     """Key trainers (rival, Gym Leaders, Elite Four, Champion, evil team bosses and admins) give, once beaten,
-    a hint about a progression item hidden in PokeRogue for another player."""
+    a hint about a progression item hidden in PokeRogue for another player, preferably on a floor above theirs."""
     display_name = "Trainer Hints"
 
 

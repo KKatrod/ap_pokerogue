@@ -50,6 +50,20 @@ HINT_TRAINER_KEYS = ([f"fixed_{wave}" for wave in (8, 25, 55, 66, 95, 114, 115, 
                                                    195)]
                      + [f"gym_{index}" for index in range(1, 7)])
 
+# Floor of each hint trainer, to hint preferably at floors above it: the story battles at their Classic floor
+# (and their Blitz floor), the n-th Gym Leader on floor 30n at the latest (Classic), at its Blitz floor
+BLITZ_FIXED_WAVES = {8: 4, 25: 13, 55: 28, 66: 34, 95: 48, 114: 57, 115: 58, 145: 68, 164: 74, 165: 75, 182: 82,
+                     184: 84, 186: 86, 188: 88, 190: 90, 195: 95}
+BLITZ_GYM_WAVES = [10, 25, 40, 55, 70, 80]
+
+
+def hint_trainer_wave(key: str, blitz: bool) -> int:
+    kind, number = key.split("_")
+    if kind == "fixed":
+        return BLITZ_FIXED_WAVES.get(int(number), int(number)) if blitz else int(number)
+    return BLITZ_GYM_WAVES[int(number) - 1] if blitz else 30 * int(number)
+
+
 # Fate encounter: hints prepared at generation
 # A progression item of another player is hinted only if its owner has at most this many copies of it (no Triforce
 # Pieces or puzzle pieces)
@@ -822,33 +836,36 @@ class PokeRogueWorld(World):
         rare_items = other_games or rare_items
         self.random.shuffle(rare_items)
 
-        # Regions of the other players' worlds holding a rare item (same items as above): the region and its world,
-        # how many progression items it holds, and one of those rare items (never its location). The generic "Menu"
-        # regions are left out.
+        # Regions of the other players' worlds (the generic "Menu" regions left out): the region and its world, and
+        # how many progression items it holds (none at times). The biggest regions (most checks) first, one player
+        # after the other so the hints of the runs vary the players.
         progression_in: Counter = Counter()
-        rare_in: Dict[tuple, set] = {}
+        size_of: Counter = Counter()
         for location in locations:
             region = location.parent_region
             if location.player == self.player or region is None or region.name.lower() == "menu":
                 continue
             region_key = (location.player, region.name)
+            size_of[region_key] += 1
             if location.item.advancement:
                 progression_in[region_key] += 1
-            item_key = (location.item.player, location.item.name)
-            if item_key in first_sphere:
-                rare_in.setdefault(region_key, set()).add(item_key)
+        by_player: Dict[int, List[tuple]] = {}
+        for region_key in sorted(size_of):
+            by_player.setdefault(region_key[0], []).append(region_key)
+        players = sorted(by_player)
+        self.random.shuffle(players)
+        for player in players:
+            self.random.shuffle(by_player[player])  # random order among regions of the same size (stable sort)
+            by_player[player].sort(key=lambda key: -size_of[key])
         region_hints = []
-        for region_key in sorted(rare_in):
-            items = sorted(rare_in[region_key])
-            # Items of other games first, like above
-            other_game_items = [key for key in items if self.multiworld.game[key[0]] != GAME_NAME]
-            owner, name = self.random.choice(other_game_items or items)
-            region_hints.append((bool(other_game_items), {
-                "region": region_key[1], "world": region_key[0], "game": self.multiworld.game[region_key[0]],
-                "count": progression_in[region_key], "item": name, "owner": owner,
-            }))
-        self.random.shuffle(region_hints)
-        region_hints.sort(key=lambda hint: not hint[0])
+        for rank in range(max((len(regions) for regions in by_player.values()), default=0)):
+            for player in players:
+                if rank < len(by_player[player]):
+                    region_key = by_player[player][rank]
+                    region_hints.append({
+                        "region": region_key[1], "world": region_key[0], "game": self.multiworld.game[region_key[0]],
+                        "count": progression_in[region_key],
+                    })
 
         goal_players = {player: sphere for player, sphere in goal_sphere.items() if sphere is not None}
         first = min(goal_players.values(), default=None)
@@ -866,7 +883,7 @@ class PokeRogueWorld(World):
                 {"item": name, "owner": owner, "part": adventure_part(first_sphere[(owner, name)], total)}
                 for owner, name in rare_items[:FATE_MAX_HINTS]
             ],
-            "fate_region_hints": [hint for _, hint in region_hints[:FATE_MAX_HINTS]],
+            "fate_region_hints": region_hints[:FATE_MAX_HINTS],
             "fate_goal_order": {
                 # Only the players: neither their sphere nor the number of spheres
                 "first": sorted(p for p, sphere in goal_players.items() if sphere == first),
@@ -893,11 +910,35 @@ class PokeRogueWorld(World):
                 groups[2 if other else 3].append(location)
             else:
                 groups[4].append(location)
-        chosen: List[int] = []
         for group in groups:
             group.sort(key=lambda location: location.address)
             self.random.shuffle(group)
-            chosen += [location.address for location in group]
+
+        def floor_of(location: Location) -> Optional[int]:
+            """Floor of a regular floor location (Floor N Cleared / Bonus), None for the other locations"""
+            for offset in (WAVE_LOCATION_OFFSET, WAVE_BONUS_LOCATION_OFFSET):
+                wave = location.address - BASE_ID - offset
+                if 1 <= wave < FINAL_WAVE:
+                    return wave
+            return None
+
+        # The trainers of the higher floors choose first (fewer floors above them). A floor location is hinted
+        # preferably above the trainer's floor (a floor already passed in the run is of little help): the first such
+        # location of the groups in their order, otherwise the first location left.
         keys = list(HINT_TRAINER_KEYS)
         self.random.shuffle(keys)
-        return dict(zip(keys, chosen))
+        keys.sort(key=lambda key: -hint_trainer_wave(key, self.is_blitz()))
+        hints: Dict[str, int] = {}
+        for key in keys:
+            trainer_wave = hint_trainer_wave(key, self.is_blitz())
+            picked = next((location for group in groups for location in group
+                           if (floor_of(location) or trainer_wave + 1) > trainer_wave), None)
+            if picked is None:
+                picked = next((location for group in groups for location in group), None)
+            if picked is None:
+                break
+            for group in groups:
+                if picked in group:
+                    group.remove(picked)
+            hints[key] = picked.address
+        return hints

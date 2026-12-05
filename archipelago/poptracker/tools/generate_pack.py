@@ -382,8 +382,10 @@ def dex_locations(centres):
         locations.append({
             "name": name,
             "visibility_rules": ["$dexsanity_on"],
-            # The biome can be reached (Floor Passes, and Biome Passes with biome_passes: true), or the End
-            "access_rules": [f"$dex_box_reachable|{'any' if biome_id is None else biome_id}"],
+            # The biome can be reached (Floor Passes, and Biome Passes with biome_passes: true), or the End; out of
+            # logic with the Fly Ticket
+            "access_rules": [f"$dex_box_reachable|{box},[$dex_box_in_logic|{box}]"
+                             for box in ['any' if biome_id is None else biome_id]],
             "sections": [{"name": DEX_NAMES[s], "visibility_rules": rules} for s, rules in sections],
             "map_locations": [{"map": "pokedex", "x": centres[i][0], "y": centres[i][1]}],
         })

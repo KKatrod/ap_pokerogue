@@ -1,6 +1,6 @@
 /**
  * "Katrod" mystery encounter of the Archipelago mode (option `katrod_encounter`): an easter egg where Katrod shares
- * his favourite topics. Rare, in any biome, at most once per run.
+ * his favourite topics. In 1 run out of 8, on a floor drawn for the run (see `ArchipelagoManager.getKatrodWave`).
  * The trainer sprite is a placeholder (Scientist) until Katrod's own sprite is made.
  */
 import { globalScene } from "#app/global-scene";
@@ -170,7 +170,12 @@ const text = (key: string, params?: Record<string, string | number>) => i18next.
 /** The encounter only happens in the Archipelago mode, when the seed has the option */
 class KatrodRequirement extends EncounterSceneRequirement {
   override meetsRequirement(): boolean {
-    return globalScene.gameMode.isArchipelago && archipelago.isKatrodEncounterEnabled();
+    // Only on the floor drawn for the run (1 run out of 8): never picked among the other mystery encounters
+    return (
+      globalScene.gameMode.isArchipelago
+      && archipelago.isKatrodEncounterEnabled()
+      && globalScene.currentBattle?.waveIndex === archipelago.getKatrodWave()
+    );
   }
 
   override getDialogueToken(): [string, string] {

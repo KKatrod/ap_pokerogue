@@ -1,16 +1,22 @@
 import { apText } from "#app/archipelago/ap-messages";
+import { type BiomeChoiceHint, getBiomeChoiceHints } from "#app/archipelago/ap-tracker";
 import { archipelago } from "#app/archipelago/archipelago";
 import { timedEventManager } from "#app/global-event-manager";
 import { globalScene } from "#app/global-scene";
+import { settings } from "#app/global-settings-manager";
 import { getDailyForcedBiomes } from "#data/daily-seed/daily-run";
 import { allBiomes } from "#data/data-lists";
+import { getTypeDamageMultiplierColor } from "#data/type";
 import { BiomeId } from "#enums/biome-id";
 import { ChallengeType } from "#enums/challenge-type";
+import { TextStyle } from "#enums/text-style";
+import { TypeHints } from "#enums/type-hints";
 import { UiMode } from "#enums/ui-mode";
 import { MapModifier, MoneyInterestModifier } from "#modifiers/modifier";
 import { BattlePhase } from "#phases/battle-phase";
 import type { BiomeLinks } from "#types/biomes";
 import type { OptionSelectItem, OptionSelectModeConfig } from "#types/ui-types";
+import { getTextColor } from "#ui/text";
 import { applyChallenges } from "#utils/challenge-utils";
 import { BooleanHolder, getBiomeName, randSeedInt, randSeedItem } from "#utils/common";
 import { enumValueToKey } from "#utils/enums";
@@ -85,7 +91,10 @@ export class SelectBiomePhase extends BattlePhase {
           ? forcedBiomes
           : allBiomeLinks.filter(b => !Array.isArray(b) || !randSeedInt(b[1])).map(b => (Array.isArray(b) ? b[0] : b));
 
-      if (biomes.length > 1 && globalScene.findModifier(m => m instanceof MapModifier)) {
+      if (biomes.length > 1 && gameMode.isArchipelago && globalScene.findModifier(m => m instanceof MapModifier)) {
+        // Archipelago: the biome names tell what is left to find there
+        this.showBiomeChoices(biomes);
+      } else if (biomes.length > 1 && globalScene.findModifier(m => m instanceof MapModifier)) {
         const biomeSelectItems = biomes.map(b => {
           return {
             label: getBiomeName(b),
@@ -156,11 +165,12 @@ export class SelectBiomePhase extends BattlePhase {
 
   /** Lets the player choose the next biome (Map) */
   private showBiomeChoices(choices: BiomeId[]): void {
+    const hints = getBiomeChoiceHints(choices, globalScene.currentBattle.waveIndex + 1);
     globalScene.ui.setMode(UiMode.OPTION_SELECT, {
       options: choices.map(
         b =>
           ({
-            label: getBiomeName(b),
+            label: colorBiomeChoice(getBiomeName(b), hints.get(b)),
             handler: () => {
               globalScene.ui.setMode(UiMode.MESSAGE);
               this.setNextBiomeAndEnd(b);
@@ -205,4 +215,24 @@ export class SelectBiomePhase extends BattlePhase {
     globalScene.phaseManager.unshiftNew("SwitchBiomePhase", nextBiome);
     this.end();
   }
+}
+
+/**
+ * Archipelago: colour of a biome name in the biome choice, with the colours of the move names in battle (super
+ * effective: checks left, not very effective: leads to checks) and of an empty move (out of logic)
+ */
+function colorBiomeChoice(name: string, hint?: BiomeChoiceHint): string {
+  let color: string | undefined;
+  switch (hint) {
+    case "checks":
+      color = getTypeDamageMultiplierColor(2, "offense", settings.display.typeHintsMode === TypeHints.HIGH_CONTRAST);
+      break;
+    case "leads":
+      color = getTypeDamageMultiplierColor(0.5, "offense");
+      break;
+    case "outOfLogic":
+      color = getTextColor(TextStyle.MOVE_PP_EMPTY);
+      break;
+  }
+  return color ? `[color=${color}]${name}[/color]` : name;
 }

@@ -2,7 +2,7 @@
   {
     "name": "Pokedex - Town",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|0"],
+    "access_rules": ["$dex_box_reachable|0,[$dex_box_in_logic|0]"],
     "sections": [
       {
         "name": "Caterpie",
@@ -696,7 +696,7 @@
   {
     "name": "Pokedex - Plains",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|1"],
+    "access_rules": ["$dex_box_reachable|1,[$dex_box_in_logic|1]"],
     "sections": [
       {
         "name": "Pidgey",
@@ -1042,7 +1042,7 @@
   {
     "name": "Pokedex - Grass",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|2"],
+    "access_rules": ["$dex_box_reachable|2,[$dex_box_in_logic|2]"],
     "sections": [
       {
         "name": "Bulbasaur",
@@ -1236,7 +1236,7 @@
   {
     "name": "Pokedex - Lake",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|9"],
+    "access_rules": ["$dex_box_reachable|9,[$dex_box_in_logic|9]"],
     "sections": [
       {
         "name": "Squirtle",
@@ -1430,7 +1430,7 @@
   {
     "name": "Pokedex - Metropolis",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|4"],
+    "access_rules": ["$dex_box_reachable|4,[$dex_box_in_logic|4]"],
     "sections": [
       {
         "name": "Rattata",
@@ -1616,7 +1616,7 @@
   {
     "name": "Pokedex - Beach",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|8"],
+    "access_rules": ["$dex_box_reachable|8,[$dex_box_in_logic|8]"],
     "sections": [
       {
         "name": "Shellder",
@@ -1758,7 +1758,7 @@
   {
     "name": "Pokedex - Construction Site",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|26"],
+    "access_rules": ["$dex_box_reachable|26,[$dex_box_in_logic|26]"],
     "sections": [
       {
         "name": "Diglett",
@@ -1952,7 +1952,7 @@
   {
     "name": "Pokedex - Slum",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|30"],
+    "access_rules": ["$dex_box_reachable|30,[$dex_box_in_logic|30]"],
     "sections": [
       {
         "name": "Rattata",
@@ -2158,7 +2158,7 @@
   {
     "name": "Pokedex - Swamp",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|7"],
+    "access_rules": ["$dex_box_reachable|7,[$dex_box_in_logic|7]"],
     "sections": [
       {
         "name": "Ekans",
@@ -2360,7 +2360,7 @@
   {
     "name": "Pokedex - Tall Grass",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|3"],
+    "access_rules": ["$dex_box_reachable|3,[$dex_box_in_logic|3]"],
     "sections": [
       {
         "name": "Nidoran F",
@@ -2582,7 +2582,7 @@
   {
     "name": "Pokedex - Cave",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|13"],
+    "access_rules": ["$dex_box_reachable|13,[$dex_box_in_logic|13]"],
     "sections": [
       {
         "name": "Zubat",
@@ -2772,7 +2772,7 @@
   {
     "name": "Pokedex - Dojo",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|20"],
+    "access_rules": ["$dex_box_reachable|20,[$dex_box_in_logic|20]"],
     "sections": [
       {
         "name": "Mankey",
@@ -2938,7 +2938,7 @@
   {
     "name": "Pokedex - Forest",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|5"],
+    "access_rules": ["$dex_box_reachable|5,[$dex_box_in_logic|5]"],
     "sections": [
       {
         "name": "Caterpie",
@@ -3328,7 +3328,7 @@
   {
     "name": "Pokedex - Graveyard",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|19"],
+    "access_rules": ["$dex_box_reachable|19,[$dex_box_in_logic|19]"],
     "sections": [
       {
         "name": "Gastly",
@@ -3502,7 +3502,7 @@
   {
     "name": "Pokedex - Island",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|40"],
+    "access_rules": ["$dex_box_reachable|40,[$dex_box_in_logic|40]"],
     "sections": [
       {
         "name": "Exeggcute",
@@ -3612,7 +3612,7 @@
   {
     "name": "Pokedex - Power Plant",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|17"],
+    "access_rules": ["$dex_box_reachable|17,[$dex_box_in_logic|17]"],
     "sections": [
       {
         "name": "Pikachu",
@@ -3806,7 +3806,7 @@
   {
     "name": "Pokedex - Sea",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|6"],
+    "access_rules": ["$dex_box_reachable|6,[$dex_box_in_logic|6]"],
     "sections": [
       {
         "name": "Poliwag",
@@ -4024,7 +4024,7 @@
   {
     "name": "Pokedex - Abyss",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|24"],
+    "access_rules": ["$dex_box_reachable|24,[$dex_box_in_logic|24]"],
     "sections": [
       {
         "name": "Zubat",
@@ -4206,7 +4206,7 @@
   {
     "name": "Pokedex - Badlands",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|12"],
+    "access_rules": ["$dex_box_reachable|12,[$dex_box_in_logic|12]"],
     "sections": [
       {
         "name": "Sandshrew",
@@ -4380,7 +4380,7 @@
   {
     "name": "Pokedex - Factory",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|21"],
+    "access_rules": ["$dex_box_reachable|21,[$dex_box_in_logic|21]"],
     "sections": [
       {
         "name": "Machop",
@@ -4518,7 +4518,7 @@
   {
     "name": "Pokedex - Ice Cave",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|15"],
+    "access_rules": ["$dex_box_reachable|15,[$dex_box_in_logic|15]"],
     "sections": [
       {
         "name": "Slowpoke",
@@ -4700,7 +4700,7 @@
   {
     "name": "Pokedex - Jungle",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|27"],
+    "access_rules": ["$dex_box_reachable|27,[$dex_box_in_logic|27]"],
     "sections": [
       {
         "name": "Exeggcute",
@@ -5002,7 +5002,7 @@
   {
     "name": "Pokedex - Laboratory",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|41"],
+    "access_rules": ["$dex_box_reachable|41,[$dex_box_in_logic|41]"],
     "sections": [
       {
         "name": "Magnemite",
@@ -5128,7 +5128,7 @@
   {
     "name": "Pokedex - Meadow",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|16"],
+    "access_rules": ["$dex_box_reachable|16,[$dex_box_in_logic|16]"],
     "sections": [
       {
         "name": "Jigglypuff",
@@ -5434,7 +5434,7 @@
   {
     "name": "Pokedex - Seabed",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|10"],
+    "access_rules": ["$dex_box_reachable|10,[$dex_box_in_logic|10]"],
     "sections": [
       {
         "name": "Tentacool",
@@ -5656,7 +5656,7 @@
   {
     "name": "Pokedex - Temple",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|29"],
+    "access_rules": ["$dex_box_reachable|29,[$dex_box_in_logic|29]"],
     "sections": [
       {
         "name": "Gastly",
@@ -5798,7 +5798,7 @@
   {
     "name": "Pokedex - Desert",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|14"],
+    "access_rules": ["$dex_box_reachable|14,[$dex_box_in_logic|14]"],
     "sections": [
       {
         "name": "Sandshrew",
@@ -5996,7 +5996,7 @@
   {
     "name": "Pokedex - Fairy Cave",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|28"],
+    "access_rules": ["$dex_box_reachable|28,[$dex_box_in_logic|28]"],
     "sections": [
       {
         "name": "Clefairy",
@@ -6178,7 +6178,7 @@
   {
     "name": "Pokedex - Mountain",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|11"],
+    "access_rules": ["$dex_box_reachable|11,[$dex_box_in_logic|11]"],
     "sections": [
       {
         "name": "Pidgey",
@@ -6516,7 +6516,7 @@
   {
     "name": "Pokedex - Ruins",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|22"],
+    "access_rules": ["$dex_box_reachable|22,[$dex_box_in_logic|22]"],
     "sections": [
       {
         "name": "Abra",
@@ -6670,7 +6670,7 @@
   {
     "name": "Pokedex - Snowy Forest",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|31"],
+    "access_rules": ["$dex_box_reachable|31,[$dex_box_in_logic|31]"],
     "sections": [
       {
         "name": "Sentret",
@@ -6872,7 +6872,7 @@
   {
     "name": "Pokedex - Space",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|25"],
+    "access_rules": ["$dex_box_reachable|25,[$dex_box_in_logic|25]"],
     "sections": [
       {
         "name": "Clefairy",
@@ -7018,7 +7018,7 @@
   {
     "name": "Pokedex - Volcano",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|18"],
+    "access_rules": ["$dex_box_reachable|18,[$dex_box_in_logic|18]"],
     "sections": [
       {
         "name": "Charmander",
@@ -7308,7 +7308,7 @@
   {
     "name": "Pokedex - Wasteland",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|23"],
+    "access_rules": ["$dex_box_reachable|23,[$dex_box_in_logic|23]"],
     "sections": [
       {
         "name": "Aerodactyl",
@@ -7510,7 +7510,7 @@
   {
     "name": "Pokedex - End",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|50"],
+    "access_rules": ["$dex_box_reachable|50,[$dex_box_in_logic|50]"],
     "sections": [
       {
         "name": "Eternatus",
@@ -7608,7 +7608,7 @@
   {
     "name": "Pokedex - Anywhere (End, floor 1)",
     "visibility_rules": ["$dexsanity_on"],
-    "access_rules": ["$dex_box_reachable|any"],
+    "access_rules": ["$dex_box_reachable|any,[$dex_box_in_logic|any]"],
     "sections": [
       {
         "name": "Pikachu",

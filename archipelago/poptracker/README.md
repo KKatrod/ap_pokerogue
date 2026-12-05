@@ -92,6 +92,11 @@ Town, Plains et End sont donc affichés **en jaune** : accessibles mais hors log
 Map, ils passent en vert. Avec l'option, un biome sans chemin de Biome Passes est **rouge**, car le jeu ne peut
 pas y mener.
 
+Autre règle propre au tracker, le **Ticket Vol** : avec le `Fly Ticket`, la Map et au moins 2 Floor Passes, tout
+biome relié à Town (par des biomes débloqués, avec l'option `biome_passes`) peut être atteint en recommençant
+assez de runs. Un biome (et ses cases Pokédex) qui ne serait pas accessible autrement est alors **jaune** (hors
+logique) au lieu de rouge. L'apworld n'en tient pas compte.
+
 Couleurs PopTracker habituelles : vert = dans la logique, jaune = hors logique, rouge = inaccessible,
 gris = tout est fait.
 

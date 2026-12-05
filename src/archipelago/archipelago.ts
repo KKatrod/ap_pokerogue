@@ -2,6 +2,7 @@ import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { allBiomes } from "#data/data-lists";
 import { Egg } from "#data/egg";
+import { getPokeballName } from "#data/pokeball";
 import { AbilityAttr } from "#enums/ability-attr";
 import { BiomeId } from "#enums/biome-id";
 import { DexAttr } from "#enums/dex-attr";
@@ -11,10 +12,12 @@ import { ModifierTier } from "#enums/modifier-tier";
 import { MysteryEncounterType } from "#enums/mystery-encounter-type";
 import { Nature } from "#enums/nature";
 import { Passive } from "#enums/passive";
+import type { PokeballType } from "#enums/pokeball";
 import { SpeciesId } from "#enums/species-id";
 import { TrainerType } from "#enums/trainer-type";
 import { ConsumableModifier, type Modifier, PersistentModifier } from "#modifiers/modifier";
 import {
+  AddPokeballModifierType,
   getModifierTypeFuncById,
   ModifierType,
   ModifierTypeGenerator,
@@ -133,6 +136,11 @@ const FATE_SEED_OFFSET = 777_777;
 const OAK_WAVES_CLASSIC: [number, number] = [11, 39];
 const OAK_WAVES_BLITZ: [number, number] = [11, 19];
 const OAK_SEED_OFFSET = 424_242;
+/** Katrod encounter: met in 1 run out of KATROD_RUN_ODDS, on a floor of this range (Classic, Blitz) */
+const KATROD_RUN_ODDS = 8;
+const KATROD_WAVES_CLASSIC: [number, number] = [11, 189];
+const KATROD_WAVES_BLITZ: [number, number] = [11, 89];
+const KATROD_SEED_OFFSET = 515_151;
 
 /** Maximum number of eggs a profile can hold (same limit as the game) */
 const MAX_EGGS = 99;
@@ -182,6 +190,30 @@ const FREE_BIOMES = new Set<number>([BiomeId.TOWN, BiomeId.END]);
 
 export function getBiomePassItemId(biomeId: BiomeId): number {
   return BIOME_PASS_BASE + biomeId;
+}
+
+/** An item and how many of it, to merge the same items in a single message */
+export interface ApItemCount {
+  name: string;
+  count: number;
+}
+
+/** Name and quantity of an item: the Poké Balls count one by one (5 Poké Balls received 4 times: Poké Ball ×20) */
+export function getItemCount(type: ModifierType | null, fallback: string): ApItemCount {
+  if (type instanceof AddPokeballModifierType) {
+    const { pokeballType, count } = type as unknown as { pokeballType: PokeballType; count: number };
+    return { name: getPokeballName(pokeballType), count };
+  }
+  return { name: type?.name ?? fallback, count: 1 };
+}
+
+/** The items, the same ones merged (in the order they first appear): "Poké Ball ×20, Leftovers" */
+export function formatItemCounts(items: readonly ApItemCount[]): string {
+  const counts = new Map<string, number>();
+  for (const { name, count } of items) {
+    counts.set(name, (counts.get(name) ?? 0) + count);
+  }
+  return [...counts].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(", ");
 }
 
 export function getPokemonItemId(speciesId: SpeciesId): number {
@@ -312,11 +344,8 @@ interface ApFateRegionHint {
   /** Player whose world holds the region */
   world: number;
   game: string;
-  /** Progression items in the region */
+  /** Progression items in the region (0 at times) */
   count: number;
-  /** One of the rare progression items of the region, and its owner */
-  item: string;
-  owner: number;
 }
 
 interface ApFateSphereHint {
@@ -552,6 +581,7 @@ export class ArchipelagoManager {
   /** Floor of the "See the Fate" encounter, cached for the run seed */
   private fateWave: { seed: string; wave: number | null } | null = null;
   private oakWave: { seed: string; wave: number | null } | null = null;
+  private katrodWave: { seed: string; wave: number | null } | null = null;
   /** Species with a Dexsanity check, cached for the slot data they come from */
   private dexsanitySpecies: { source: Record<string, any>; ids: Set<number> } | null = null;
   /** Time (seconds) of the last DeathLink sent, to ignore its echo */
@@ -591,7 +621,10 @@ export class ArchipelagoManager {
       if (wave === this.getFateWave()) {
         return MysteryEncounterType.ARCHIPELAGO_FATE;
       }
-      return wave === this.getOakWave() ? MysteryEncounterType.ARCHIPELAGO_OAK : null;
+      if (wave === this.getOakWave()) {
+        return MysteryEncounterType.ARCHIPELAGO_OAK;
+      }
+      return wave === this.getKatrodWave() ? MysteryEncounterType.ARCHIPELAGO_KATROD : null;
     };
     apHooks.getSoldLabel = type =>
       type?.isArchipelagoShopItem && this.isLocationChecked(type.locationId) ? apText("shopItemSold") : null;
@@ -1202,6 +1235,11 @@ export class ArchipelagoManager {
     return messages;
   }
 
+  /** Name of the player who sent the item, `null` for an item of this player */
+  getSenderName(item: NetworkItem): string | null {
+    return item.player === this.client.connected?.slot ? null : this.client.getPlayerName(item.player);
+  }
+
   getReceivedMessage(item: NetworkItem, def: ApItemDef): string {
     const itemName =
       def.category === ApItemCategory.FLY_TICKET
@@ -1272,8 +1310,8 @@ export class ArchipelagoManager {
    * Items already held as many times as possible are converted into money.
    * @returns the names of the items given, for a single summary message
    */
-  grantKeptItems(): string[] {
-    const names: string[] = [];
+  grantKeptItems(): ApItemCount[] {
+    const names: ApItemCount[] = [];
     for (const delivery of this.getPendingDeliveries()) {
       if (!delivery.def.persistent) {
         continue;
@@ -1289,7 +1327,7 @@ export class ArchipelagoManager {
         } else {
           globalScene.addModifier(modifier, true, false, false, true);
         }
-        names.push(type.name);
+        names.push(getItemCount(type, delivery.def.name));
       }
       this.markDelivered(delivery);
     }
@@ -1607,6 +1645,30 @@ export class ArchipelagoManager {
     return this.oakWave.wave;
   }
 
+  /**
+   * Floor of the run where Katrod comes: in 1 run out of 8 (drawn from the run seed), on a floor between 11 and 189
+   * (11 and 89 with Blitz), never the floor of the "See the Fate" or Professor Oak encounter
+   * @returns `null` in the other runs, or without the encounter
+   */
+  getKatrodWave(): number | null {
+    if (!(this.active && this.isKatrodEncounterEnabled() && globalScene.gameMode?.isArchipelago)) {
+      return null;
+    }
+    const seed = globalScene.seed;
+    if (this.katrodWave?.seed !== seed) {
+      let met = false;
+      globalScene.executeWithSeedOffset(() => {
+        met = randSeedInt(KATROD_RUN_ODDS) === 0;
+      }, KATROD_SEED_OFFSET + 1);
+      const wave = met
+        ? this.drawForcedWave(this.isBlitz() ? KATROD_WAVES_BLITZ : KATROD_WAVES_CLASSIC, KATROD_SEED_OFFSET)
+        : null;
+      this.katrodWave = { seed, wave };
+    }
+    const wave = this.katrodWave.wave;
+    return wave === null || wave === this.getFateWave() || wave === this.getOakWave() ? null : wave;
+  }
+
   /** Whether Professor Oak may come: Dexsanity, with at least one Pokémon of the list still missing */
   isOakEncounterEnabled(): boolean {
     return (
@@ -1708,13 +1770,18 @@ export class ArchipelagoManager {
     const hint = hints[chosen];
     this.profile.fateShownRegions = [...shown, chosen];
     this.saveProfile();
-    return apText(hint.count > 1 ? "fateRegion" : "fateRegionOne", {
+    let key: "fateRegion" | "fateRegionOne" | "fateRegionNone" = "fateRegion";
+    if (hint.count === 0) {
+      key = "fateRegionNone";
+    } else if (hint.count === 1) {
+      key = "fateRegionOne";
+    }
+    // Only the number of progression items (the hints of older seeds also name one of them: left out)
+    return apText(key, {
       region: hint.region,
       player: this.client.getPlayerName(hint.world),
       game: hint.game,
       count: hint.count,
-      item: hint.item,
-      owner: this.client.getPlayerName(hint.owner),
     });
   }
 
