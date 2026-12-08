@@ -231,12 +231,7 @@ export class ArchipelagoReceivePhase extends Phase {
         archipelago.markDelivered(delivery);
         continue;
       }
-      const toMoney =
-        // No Pokémon can hold one more of this held item
-        (type instanceof PokemonHeldItemModifierType
-          && !globalScene.getPlayerParty().some(p => !type.selectFilter?.(p)))
-        // A healing item none of the Pokémon needs (full HP / PP, no status...)
-        || (delivery.def.category === ApItemCategory.CONSUMABLE && isUselessConsumable(type, delivery.def.key));
+      const toMoney = isUselessDelivery(type, delivery);
       if (!toMoney && (type instanceof FusePokemonModifierType || type instanceof PokemonModifierType)) {
         withChoice.push(delivery);
         continue;
@@ -289,6 +284,10 @@ export class ArchipelagoReceivePhase extends Phase {
 
   /** The items to give to a Pokémon, one at a time */
   private deliverNext(): void {
+    // The Pokémon healed by the previous items may need none of the next ones: all those are sold at once
+    if (this.sellUselessQueued()) {
+      return;
+    }
     const delivery = this.queue.shift();
     if (!delivery) {
       this.end();
@@ -319,6 +318,37 @@ export class ArchipelagoReceivePhase extends Phase {
       null,
       true,
     );
+  }
+
+  /**
+   * Converts into money the items left to give that no Pokémon can use anymore, with a single message
+   * @returns Whether some were sold (the message then goes on with the next items)
+   */
+  private sellUselessQueued(): boolean {
+    const sold: ApItemCount[] = [];
+    this.queue = this.queue.filter(delivery => {
+      const type = archipelago.resolveModifierType(delivery.def);
+      if (!(type && isUselessDelivery(type, delivery))) {
+        return true;
+      }
+      archipelago.markDelivered(delivery);
+      archipelago.grantMoneyInstead(true);
+      sold.push(getItemCount(type, delivery.def.name));
+      return false;
+    });
+    if (sold.length === 0) {
+      return false;
+    }
+    globalScene.updateModifiers(true, true);
+    audioManager.playSound("se/buy");
+    globalScene.ui.showText(
+      apText("itemsSold", { items: formatItemCounts(sold) }),
+      null,
+      () => this.deliverNext(),
+      null,
+      true,
+    );
+    return true;
   }
 
   /** Same party selection flow as buying DNA Splicers in the shop: the first Pokémon chosen absorbs the second */
@@ -398,6 +428,17 @@ export class ArchipelagoReceivePhase extends Phase {
       isPpRestoreModifier,
     );
   }
+}
+
+/**
+ * Whether a received item is converted into money: a held item no Pokémon can hold one more of, or a healing item
+ * none of the Pokémon needs (full HP / PP, no status...)
+ */
+function isUselessDelivery(type: ModifierType, delivery: ApPendingDelivery): boolean {
+  return (
+    (type instanceof PokemonHeldItemModifierType && !globalScene.getPlayerParty().some(p => !type.selectFilter?.(p)))
+    || (delivery.def.category === ApItemCategory.CONSUMABLE && isUselessConsumable(type, delivery.def.key))
+  );
 }
 
 /**
