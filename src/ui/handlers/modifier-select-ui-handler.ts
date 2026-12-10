@@ -35,6 +35,8 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
   private continueButtonContainer: Phaser.GameObjects.Container;
   private rerollCostText: Phaser.GameObjects.Text;
   private lockRarityButtonText: Phaser.GameObjects.Text;
+  /** Archipelago: shop items left to buy */
+  private apShopInfoText: Phaser.GameObjects.Text;
   private moveInfoOverlay: MoveInfoOverlay;
   private moveInfoOverlayActive = false;
   declare protected onActionInput: ModifierSelectCallback | null;
@@ -139,6 +141,10 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
     continueButtonText.setName("text-continue-btn");
     this.continueButtonContainer.add(continueButtonText);
 
+    this.apShopInfoText = addTextObject(4, 0, "", TextStyle.PARTY, { fontSize: "42px" });
+    this.apShopInfoText.setOrigin(0, 1).setVisible(false);
+    ui.add(this.apShopInfoText);
+
     // prepare move overlay
     this.moveInfoOverlay = new MoveInfoOverlay({
       delayVisibility: true,
@@ -162,6 +168,10 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
         this.onActionInput = args[2];
       }
       this.moveInfoOverlay.active = this.moveInfoOverlayActive;
+      // An Archipelago shop item may have been bought
+      if (this.apShopInfoText.text !== "") {
+        this.apShopInfoText.setText(apHooks.getShopInfo(globalScene.currentBattle.waveIndex) ?? "");
+      }
       return false;
     }
 
@@ -228,6 +238,14 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
     const continueButton = this.continueButtonContainer.getAt<Phaser.GameObjects.Text>(0);
     continueButton.y = optionsYOffset - 5;
     continueButton.setVisible(this.options.length === 0);
+
+    const apShopInfo = hasShop ? apHooks.getShopInfo(globalScene.currentBattle.waveIndex) : null;
+    this.apShopInfoText
+      .setText(apShopInfo ?? "")
+      .setVisible(false)
+      .setAlpha(0);
+    // Above the reroll button
+    this.apShopInfoText.setPosition(12, this.rerollButtonContainer.y - 7);
 
     for (let m = 0; m < shopTypeOptions.length; m++) {
       const row = m < SHOP_OPTIONS_ROW_LIMIT ? 0 : 1;
@@ -342,8 +360,9 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
         this.continueButtonContainer.setVisible(this.rerollCost < 0);
         this.lockRarityButtonContainer.setVisible(canLockRarities);
 
+        this.apShopInfoText.setVisible(this.apShopInfoText.text !== "");
         globalScene.tweens.add({
-          targets: [this.checkButtonContainer, this.continueButtonContainer],
+          targets: [this.checkButtonContainer, this.continueButtonContainer, this.apShopInfoText],
           alpha: 1,
           duration: 250,
         });
@@ -754,6 +773,7 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
       this.transferButtonContainer,
       this.lockRarityButtonContainer,
       this.continueButtonContainer,
+      this.apShopInfoText,
     ].forEach(container => {
       if (container.visible) {
         globalScene.tweens.add({

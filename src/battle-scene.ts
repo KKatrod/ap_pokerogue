@@ -2153,8 +2153,9 @@ export class BattleScene extends SceneBase {
     const isBoss = !(this.currentBattle.waveIndex % 10);
     const biomeString: string = getBiomeName(this.arena.biomeId);
     this.fieldUI.moveAbove(this.biomeWaveText, this.luckText);
+    const apInfo = apHooks.getBiomeInfo(this.arena.biomeId);
     this.biomeWaveText
-      .setText(biomeString + " - " + this.currentBattle.waveIndex.toString())
+      .setText(biomeString + " - " + this.currentBattle.waveIndex.toString() + (apInfo ? ` · ${apInfo}` : ""))
       .setColor(isBoss ? "#f89890" : "#ffffff")
       .setShadowColor(isBoss ? "#984038" : "#636363")
       .setVisible(true);

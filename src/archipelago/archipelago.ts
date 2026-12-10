@@ -628,6 +628,10 @@ export class ArchipelagoManager {
     };
     apHooks.getSoldLabel = type =>
       type?.isArchipelagoShopItem && this.isLocationChecked(type.locationId) ? apText("shopItemSold") : null;
+    apHooks.getShopInfo = wave => {
+      const count = this.getShopItemsLeft(wave);
+      return count === null ? null : apText("shopItemsLeft", { count });
+    };
   }
 
   /* --------------------------------------------------------------- Connection */
@@ -1393,13 +1397,15 @@ export class ArchipelagoManager {
       const ownSlot = this.client.connected?.slot;
       const entries: ApSentEntry[] = checked.map(l => {
         const scouted = this.scoutedLocations.get(l);
+        const location = ownSlot === undefined ? "" : this.client.getLocationName(l, ownSlot);
         if (!scouted) {
-          return { item: apText("shopItemUnknown"), player: "", tint: getClassificationTint(0) };
+          return { item: apText("shopItemUnknown"), player: "", tint: getClassificationTint(0), location };
         }
         return {
           item: this.client.getItemName(scouted.item, scouted.player),
           player: scouted.player === ownSlot ? apText("checkSentOwn") : this.client.getPlayerName(scouted.player),
           tint: getClassificationTint(scouted.flags),
+          location,
         };
       });
       getArchipelagoCheckBar()?.showEntries(apText("checkSent"), entries);
@@ -1555,6 +1561,10 @@ export class ArchipelagoManager {
     const target = this.getDexsanityTarget(speciesId);
     if (target === undefined || this.checkLocationsWithNotice([getDexLocationId(target)]).length === 0) {
       return;
+    }
+    // One Pokémon less to obtain in the biome
+    if (globalScene.currentBattle && globalScene.arena) {
+      globalScene.updateBiomeWaveText();
     }
     if (this.getGoal() === ApGoal.POKEDEX && !this.profile.goalReached && this.isDexsanityComplete()) {
       this.sendGoal();
@@ -2036,6 +2046,19 @@ export class ArchipelagoManager {
     }
     const tiers = this.getShopTierWaves().filter(tierWave => tierWave <= wave).length;
     return Math.min(this.getShopItemCount(), tiers * perTier);
+  }
+
+  /**
+   * Archipelago shop items unlocked at the given wave and not bought yet
+   * @returns `null` without shop items
+   */
+  getShopItemsLeft(wave: number): number | null {
+    if (!(this.profile && this.active) || this.getShopItemCount() <= 0) {
+      return null;
+    }
+    return this.getAllShopLocationIds()
+      .slice(0, this.getAvailableShopItemCount(wave))
+      .filter(id => !this.isLocationChecked(id)).length;
   }
 
   /** First floor of the shop tier that unlocks the n-th (1-based) Archipelago shop item */

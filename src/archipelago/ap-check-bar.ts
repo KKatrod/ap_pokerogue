@@ -12,6 +12,8 @@ export interface ApSentEntry {
   player: string;
   /** Colour of the item name (classification of the item) */
   tint: number;
+  /** Name of the check (location) that sent the item, shown under it */
+  location?: string;
 }
 
 const WIDTH = 132;
@@ -19,8 +21,10 @@ const PADDING = 5;
 const TITLE_HEIGHT = 11;
 const LINE_HEIGHT = 10;
 const ICON_SIZE = 8;
-/** Lines shown at most in one panel (the others follow in the next one) */
-const MAX_LINES = 5;
+/** Extra height of an entry for the name of its check */
+const LOCATION_HEIGHT = 7;
+/** Entries shown at most in one panel (the others follow in the next one) */
+const MAX_LINES = 4;
 /** Display time of a panel, whatever the game speed */
 const DISPLAY_DURATION_MS = 5000;
 /** Slide in / out time, whatever the game speed */
@@ -64,7 +68,10 @@ export class ArchipelagoCheckBar extends Phaser.GameObjects.Container {
       part.destroy();
     }
 
-    const height = TITLE_HEIGHT + LINE_HEIGHT * panel.entries.length + PADDING;
+    const height =
+      TITLE_HEIGHT
+      + panel.entries.reduce((sum, entry) => sum + LINE_HEIGHT + (entry.location ? LOCATION_HEIGHT : 0), 0)
+      + PADDING;
     const parts: Phaser.GameObjects.GameObject[] = [addWindow(0, 0, WIDTH, height)];
     parts.push(addTextObject(PADDING, 3, panel.title, TextStyle.WINDOW_ALT, { fontSize: "54px" }).setOrigin(0));
 
@@ -85,6 +92,16 @@ export class ArchipelagoCheckBar extends Phaser.GameObjects.Container {
       }
       parts.push(icon, itemText, playerText);
       y += LINE_HEIGHT;
+      if (entry.location) {
+        const locationText = addTextObject(PADDING + ICON_SIZE + 3, y - 2, entry.location, TextStyle.WINDOW_ALT, {
+          fontSize: "42px",
+        }).setOrigin(0);
+        while (locationText.displayWidth > WIDTH - PADDING * 2 - ICON_SIZE - 3 && locationText.text.length > 4) {
+          locationText.setText(`${locationText.text.slice(0, -2)}…`);
+        }
+        parts.push(locationText);
+        y += LOCATION_HEIGHT;
+      }
     }
     this.add(parts);
     this.parts.push(...parts);

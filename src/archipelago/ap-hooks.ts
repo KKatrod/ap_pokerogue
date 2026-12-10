@@ -25,6 +25,10 @@ export interface ApHooks {
   onPokemonObtained(speciesId: number, newCatch: boolean): void;
   /** Mystery encounter forced on this floor (the "See the Fate" encounter), or null */
   getForcedMysteryEncounter(waveIndex: number): number | null;
+  /** Text added after the biome and floor (Dexsanity Pokémon left in the biome), or null */
+  getBiomeInfo(biomeId: number): string | null;
+  /** Label of the shop screen (Archipelago shop items left to buy), or null */
+  getShopInfo(waveIndex: number): string | null;
 }
 
 export const apHooks: ApHooks = {
@@ -36,4 +40,6 @@ export const apHooks: ApHooks = {
   isBlitz: () => false,
   onPokemonObtained: () => {},
   getForcedMysteryEncounter: () => null,
+  getBiomeInfo: () => null,
+  getShopInfo: () => null,
 };

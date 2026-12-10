@@ -11,6 +11,7 @@ import { allBiomes } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
 import { getBiomeName } from "#utils/common";
 import dexData from "../../archipelago/dex-data.json";
+import { apHooks } from "./ap-hooks";
 import { apText } from "./ap-messages";
 import {
   ApDexsanityMode,
@@ -340,6 +341,24 @@ function getDexBiomes(speciesId: number, mode: ApDexsanityMode): Set<number> {
 }
 
 /**
+ * Dexsanity: number of Pokémon of the list not obtained yet that can be obtained in the biome
+ * @returns `null` without Dexsanity
+ */
+export function countDexLeftInBiome(biome: BiomeId): number | null {
+  const mode = archipelago.getDexsanityMode();
+  if (mode === ApDexsanityMode.OFF) {
+    return null;
+  }
+  let count = 0;
+  for (const speciesId of archipelago.getDexsanitySpecies()) {
+    if (!archipelago.isLocationChecked(getDexLocationId(speciesId)) && getDexBiomes(speciesId, mode).has(biome)) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Dexsanity: one group per biome with the Pokémon of the list met there, and "Anywhere" for those met in no biome
  * (only the first floor of the End offers them). A Pokémon can be obtained once a biome where it is met, or the End,
  * can be reached.
@@ -495,3 +514,10 @@ export function getBiomeChoiceHints(choices: readonly BiomeId[], nextWave: numbe
   }
   return hints;
 }
+
+// Dexsanity Pokémon left in the current biome, after the biome and floor (registered here: the battle scene cannot
+// import the tracker)
+apHooks.getBiomeInfo = biome => {
+  const count = archipelago.isActive ? countDexLeftInBiome(biome as BiomeId) : null;
+  return count === null ? null : apText("biomeDexLeft", { count });
+};

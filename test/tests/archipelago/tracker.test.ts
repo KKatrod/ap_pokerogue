@@ -1,4 +1,4 @@
-import { getBiomeChoiceHints, getTrackerTabs, type TrackerTab } from "#app/archipelago/ap-tracker";
+import { countDexLeftInBiome, getBiomeChoiceHints, getTrackerTabs, type TrackerTab } from "#app/archipelago/ap-tracker";
 import {
   ApDexsanityMode,
   ApLocationMode,
@@ -210,5 +210,25 @@ describe("Archipelago - in-game tracker", () => {
     vi.restoreAllMocks();
     useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5 });
     expect(getBiomeChoiceHints([BiomeId.GRASS], 21).get(BiomeId.GRASS)).toBe("outOfLogic");
+  });
+
+  it("counts the Dexsanity Pokémon left in a biome", () => {
+    useSeed({ dexsanity: ApDexsanityMode.OFF });
+    expect(countDexLeftInBiome(BiomeId.PLAINS)).toBeNull();
+
+    vi.restoreAllMocks();
+    const species = [SpeciesId.BULBASAUR, SpeciesId.CHARMANDER, SpeciesId.SQUIRTLE, SpeciesId.PIDGEY];
+    useSeed({ dexsanity: ApDexsanityMode.STARTERS, dexSpecies: species });
+    const biome = [...new Array(100).keys()].find(b => (countDexLeftInBiome(b as BiomeId) ?? 0) > 0) as BiomeId;
+    const left = countDexLeftInBiome(biome)!;
+    expect(left).toBeGreaterThan(0);
+
+    // One of them obtained: one less
+    const obtained = species.find(s => {
+      vi.restoreAllMocks();
+      useSeed({ dexsanity: ApDexsanityMode.STARTERS, dexSpecies: species, checked: [getDexLocationId(s)] });
+      return countDexLeftInBiome(biome) === left - 1;
+    });
+    expect(obtained).toBeDefined();
   });
 });
