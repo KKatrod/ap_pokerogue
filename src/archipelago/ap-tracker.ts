@@ -11,6 +11,7 @@ import { allBiomes } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
 import { getBiomeName } from "#utils/common";
 import dexData from "../../archipelago/dex-data.json";
+import { MAP_PLACES } from "./ap-biome-map";
 import { apHooks } from "./ap-hooks";
 import { apText } from "./ap-messages";
 import {
@@ -33,6 +34,8 @@ export type TrackerStatus = "done" | "available" | "reachable" | "locked";
 export interface TrackerCheck {
   label: string;
   status: TrackerStatus;
+  /** Floor of a biome (and not a Pokémon) */
+  floor?: boolean;
 }
 
 export interface TrackerGroup {
@@ -45,7 +48,7 @@ export interface TrackerGroup {
 }
 
 export interface TrackerTab {
-  key: "floors" | "biomes" | "shop" | "pokedex";
+  key: "floors" | "biomes" | "map" | "shop" | "pokedex";
   label: string;
   groups: TrackerGroup[];
   /** Checks of the tab (a Pokémon met in several biomes counts once) */
@@ -255,6 +258,15 @@ function getFloorTab(reach: Reach): TrackerTab {
   return makeTab("floors", apText("trackerTabFloors"), groups);
 }
 
+function getBiomeFloorChecks(biome: BiomeId, otherwise: TrackerStatus): TrackerCheck[] {
+  const floors = biome === BiomeId.END ? GATE_INTERVAL - 1 : GATE_INTERVAL;
+  return Array.from({ length: floors }, (_, i) => ({
+    label: apText("trackerFloor", { wave: i + 1 }),
+    status: checkStatus(getBiomeLocationId(biome, i + 1), otherwise),
+    floor: true,
+  }));
+}
+
 /** Biome floors: one group per biome (the End: floors 1 to 9, its 10th floor is the final boss) */
 function getBiomeTab(reach: Reach): TrackerTab {
   const groups: TrackerGroup[] = [];
@@ -263,16 +275,7 @@ function getBiomeTab(reach: Reach): TrackerTab {
     (a, b) => (a === BiomeId.END ? 99 : depths.get(a)!) - (b === BiomeId.END ? 99 : depths.get(b)!) || a - b,
   );
   for (const biome of biomes) {
-    const otherwise = reach.biomeStatus(biome);
-    const floors = biome === BiomeId.END ? GATE_INTERVAL - 1 : GATE_INTERVAL;
-    const checks: TrackerCheck[] = [];
-    for (let floor = 1; floor <= floors; floor++) {
-      checks.push({
-        label: apText("trackerFloor", { wave: floor }),
-        status: checkStatus(getBiomeLocationId(biome, floor), otherwise),
-      });
-    }
-    groups.push(makeGroup(getBiomeName(biome), checks));
+    groups.push(makeGroup(getBiomeName(biome), getBiomeFloorChecks(biome, reach.biomeStatus(biome))));
   }
   return makeTab("biomes", apText("trackerTabBiomes"), groups);
 }
@@ -422,97 +425,133 @@ export function getTrackerTabs(): TrackerTab[] {
   if (mode !== ApLocationMode.FLOORS) {
     tabs.push(getBiomeTab(reach));
   }
+  tabs.push(getMapTab(reach));
   if (archipelago.getShopItemCount() > 0) {
     tabs.push(getShopTab(reach));
   }
   if (archipelago.getDexsanityMode() !== ApDexsanityMode.OFF) {
     tabs.push(getPokedexTab(reach));
   }
-  return tabs.filter(tab => tab.groups.length > 0);
+  return tabs.filter(tab => tab.key === "map" || tab.groups.length > 0);
+}
+
+/** Biome map (see `getTrackerMap`): its summary is the one of all the checks found in the biomes */
+function getMapTab(reach: Reach): TrackerTab {
+  const groups = [...getBiomeChecks(reach)].map(([biome, checks]) =>
+    // Full labels: a Pokémon met in several biomes counts once, unlike the floors
+    makeGroup(
+      getBiomeName(biome as BiomeId),
+      checks.map(c => ({ ...c, label: c.floor ? `${biome} ${c.label}` : c.label })),
+    ),
+  );
+  return { ...makeTab("map", apText("trackerTabMap"), groups, true), groups: [] };
 }
 
 /* --------------------------------------------------------------------------------------------- Biome choices */
 
 /**
- * What a biome offered when the biome changes holds:
- * - `checks`: checks in logic left in the biome (its floors, Pokémon of the Dexsanity met there);
- * - `leads`: none left, but it leads to a biome in logic with checks left (reached before the floor passes stop);
- * - `empty`: nothing left on this way;
- * - `outOfLogic`: the biome is not in logic (e.g. flown to with the Fly Ticket too early).
+ * State of a biome offered as the next destination:
+ * - `done`: all its checks (biome floors, Dexsanity Pokémon met there) were sent;
+ * - `new`: the player never went there;
+ * - `visited`: already visited, with checks left (or a seed without checks in the biomes).
  */
-export type BiomeChoiceHint = "checks" | "leads" | "empty" | "outOfLogic";
+export type BiomeChoiceHint = "done" | "new" | "visited";
 
-/** @param nextWave - First floor of the biome to choose */
-export function getBiomeChoiceHints(choices: readonly BiomeId[], nextWave: number): Map<BiomeId, BiomeChoiceHint> {
+/** State of each biome offered as the next destination (Map), to color the names */
+export function getBiomeChoiceHints(choices: readonly BiomeId[]): Map<BiomeId, BiomeChoiceHint> {
   const hints = new Map<BiomeId, BiomeChoiceHint>();
   if (!archipelago.isActive) {
     return hints;
   }
-  const reach = new Reach();
-  const withFloors = archipelago.getLocationMode() !== ApLocationMode.FLOORS;
-  const dexLeft = new Set<number>();
-  const dexMode = archipelago.getDexsanityMode();
-  if (dexMode !== ApDexsanityMode.OFF) {
-    for (const speciesId of archipelago.getDexsanitySpecies()) {
-      if (!archipelago.isLocationChecked(getDexLocationId(speciesId))) {
-        for (const biome of getDexBiomes(speciesId, dexMode)) {
-          dexLeft.add(biome);
-        }
-      }
-    }
-  }
-  const hasChecksLeft = (biome: BiomeId): boolean => {
-    if (dexLeft.has(biome)) {
-      return true;
-    }
-    if (!withFloors) {
-      return false;
-    }
-    const floors = biome === BiomeId.END ? GATE_INTERVAL - 1 : GATE_INTERVAL;
-    for (let floor = 1; floor <= floors; floor++) {
-      if (!archipelago.isLocationChecked(getBiomeLocationId(biome, floor))) {
-        return true;
-      }
-    }
-    return false;
-  };
-  const inLogicWithChecks = (biome: BiomeId) => reach.biomeStatus(biome) === "available" && hasChecksLeft(biome);
-
-  // The biomes after the one chosen, block by block, while the floor passes let the run go on
-  const firstBlock = Math.floor((nextWave - 1) / GATE_INTERVAL);
-  const lastBlock = Math.min(reach.passes, reach.blockCount - 2);
-  const leadsToChecks = (start: BiomeId): boolean => {
-    const seen = new Set<BiomeId>([start]);
-    let frontier: BiomeId[] = [start];
-    for (let block = firstBlock + 1; block <= lastBlock && frontier.length > 0; block++) {
-      const next: BiomeId[] = [];
-      for (const biome of frontier) {
-        for (const link of getBiomeLinks().get(biome) ?? []) {
-          if (link === BiomeId.END || seen.has(link) || (reach.biomePasses && !archipelago.hasBiomePass(link))) {
-            continue;
-          }
-          if (inLogicWithChecks(link)) {
-            return true;
-          }
-          seen.add(link);
-          next.push(link);
-        }
-      }
-      frontier = next;
-    }
-    return false;
-  };
-
+  const checks = getBiomeChecks(new Reach());
   for (const biome of choices) {
-    if (reach.biomeStatus(biome) !== "available") {
-      hints.set(biome, "outOfLogic");
-    } else if (hasChecksLeft(biome)) {
-      hints.set(biome, "checks");
+    const biomeChecks = checks.get(biome) ?? [];
+    if (biomeChecks.length > 0 && biomeChecks.every(c => c.status === "done")) {
+      hints.set(biome, "done");
     } else {
-      hints.set(biome, leadsToChecks(biome) ? "leads" : "empty");
+      hints.set(biome, isBiomeKnown(biome) ? "visited" : "new");
     }
   }
   return hints;
+}
+
+/** Already visited: remembered by the profile, or shown by a check of the biome (older profiles) */
+function isBiomeKnown(biome: BiomeId): boolean {
+  if (archipelago.isBiomeEntered(biome)) {
+    return true;
+  }
+  return (
+    archipelago.getLocationMode() !== ApLocationMode.FLOORS
+    && getBiomeFloorChecks(biome, "available").some(c => c.status === "done")
+  );
+}
+
+/** All the checks of each biome: its floors and the Dexsanity Pokémon met there */
+function getBiomeChecks(reach: Reach): Map<number, TrackerCheck[]> {
+  const checks = new Map<number, TrackerCheck[]>();
+  if (archipelago.getDexsanityMode() !== ApDexsanityMode.OFF) {
+    for (const [biome, dexChecks] of groupDexChecks(reach).byBiome) {
+      checks.set(biome, [...dexChecks]);
+    }
+  }
+  if (archipelago.getLocationMode() !== ApLocationMode.FLOORS) {
+    for (const biome of [...getBiomeDepths().keys(), BiomeId.END]) {
+      checks.set(biome, [...getBiomeFloorChecks(biome, reach.biomeStatus(biome)), ...(checks.get(biome) ?? [])]);
+    }
+  }
+  return checks;
+}
+
+/* --------------------------------------------------------------------------------------------- Biome map */
+
+export interface TrackerMapLink {
+  place: BiomeId;
+  biome: BiomeId;
+  /** Offered 1 time out of `weight` (1: always) */
+  weight: number;
+}
+
+/** A place of the biome map */
+export interface TrackerMapPlace {
+  place: BiomeId;
+  /** Biome at this place (another one with Biome Sanity) */
+  biome: BiomeId;
+  /** State of the checks of the biome, or whether it can be reached in a seed without checks there */
+  status: TrackerStatus;
+  done: number;
+  total: number;
+  visited: boolean;
+  links: TrackerMapLink[];
+}
+
+/** The biome map of the seed: each place with the biome it holds and the places it leads to */
+export function getTrackerMap(): TrackerMapPlace[] {
+  const reach = new Reach();
+  const checks = getBiomeChecks(reach);
+  const map = archipelago.getBiomeMap();
+  const places: TrackerMapPlace[] = [];
+  for (const [place, { biomeLinks: links }] of allBiomes) {
+    if (!MAP_PLACES.has(place)) {
+      continue;
+    }
+    const biome = map.get(place) ?? place;
+    const group = makeGroup(getBiomeName(biome), checks.get(biome) ?? []);
+    places.push({
+      place,
+      biome,
+      status: group.total > 0 ? group.status : reach.biomeStatus(biome),
+      done: group.done,
+      total: group.total,
+      visited: isBiomeKnown(biome),
+      links: links.map(link => {
+        const target = (Array.isArray(link) ? link[0] : link) as BiomeId;
+        // Biome Sanity: every link is always offered (see `mapBiomeLinks`)
+        const weight = Array.isArray(link) && map.size === 0 ? link[1] : 1;
+        return { place: target, biome: map.get(target) ?? target, weight };
+      }),
+    });
+  }
+  return places;
 }
 
 // Dexsanity Pokémon left in the current biome, after the biome and floor (registered here: the battle scene cannot

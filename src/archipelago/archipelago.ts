@@ -325,6 +325,8 @@ interface ApProfile {
   fateShownRegions?: number[];
   /** Biomes whose 10 floors were cleared at least once (in any run): the destinations of the Fly Ticket */
   visitedBiomes?: number[];
+  /** Biomes entered at least once (in any run), even if their 10 floors were not cleared */
+  enteredBiomes?: number[];
 }
 
 /** Hint of the "See the Fate" encounter about a pass of this player (`fate_pass_hints` slot data) */
@@ -1030,6 +1032,11 @@ export class ArchipelagoManager {
     this.saveProfile();
   }
 
+  /** Whether the player already went to the biome, in any run */
+  isBiomeEntered(biome: BiomeId): boolean {
+    return !!(this.profile?.enteredBiomes?.includes(biome) || this.profile?.visitedBiomes?.includes(biome));
+  }
+
   /**
    * Fly Ticket: the biomes already visited the player may also fly to from the current one (not the current biome,
    * not the End, and with `biome_passes: true` only the unlocked ones). Empty without the Fly Ticket.
@@ -1100,15 +1107,20 @@ export class ArchipelagoManager {
     return biome;
   }
 
-  /** Biome Sanity: the links of a place of the biome map, towards the biomes placed at the linked places */
+  /**
+   * Biome Sanity: the links of a place of the biome map, towards the biomes placed at the linked places. All of them
+   * are always offered: the links offered only sometimes in the base game (e.g. the Swamp after the Slum, 1 time out
+   * of 2) would make the shuffled map too hard to learn.
+   */
   mapBiomeLinks(links: BiomeLinks): BiomeLinks {
     const map = this.getBiomeMap();
     if (map.size === 0) {
       return links;
     }
-    return links.map(link =>
-      Array.isArray(link) ? ([map.get(link[0]) ?? link[0], link[1]] as const) : (map.get(link as BiomeId) ?? link),
-    );
+    return links.map(link => {
+      const place = (Array.isArray(link) ? link[0] : link) as BiomeId;
+      return map.get(place) ?? place;
+    });
   }
 
   /** Generations allowed by the `generations` option (several generations), `null` without it */
@@ -1433,6 +1445,10 @@ export class ArchipelagoManager {
   /** Remembers the biome of the wave being played (called when each battle starts, including loaded ones) */
   onWaveStarted(wave: number, biomeId: number): void {
     this.waveBiome = { wave, biomeId };
+    if (this.active && this.profile && !this.profile.enteredBiomes?.includes(biomeId)) {
+      this.profile.enteredBiomes = [...(this.profile.enteredBiomes ?? []), biomeId];
+      this.saveProfile();
+    }
   }
 
   /**

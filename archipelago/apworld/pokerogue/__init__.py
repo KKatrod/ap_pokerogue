@@ -336,16 +336,27 @@ class PokeRogueWorld(World):
                             for place, links in BIOME_LINKS.items() if place in self.biome_map}
         self.biome_depths = {self.biome_map[place]: depth for place, depth in BIOME_DEPTHS.items()}
 
+    def log_biome_entrances(self) -> None:
+        """
+        Biome Sanity: the paths of the shuffled map in the "Entrances" section of the spoiler, like an entrance
+        randomizer: each biome => the biomes it leads to, from the Town
+        """
+        if not self.options.biome_sanity.value or self.multiworld.spoiler is None:
+            return
+        for biome in sorted(self.biome_links, key=lambda b: (self.biome_depths[b], BIOME_NAMES[b])):
+            if self.biome_links[biome]:
+                self.multiworld.spoiler.set_entrance(
+                    BIOME_NAMES[biome], ", ".join(BIOME_NAMES[link] for link in self.biome_links[biome]), "forward",
+                    self.player)
+
     def write_spoiler(self, spoiler_handle) -> None:
-        """Biome Sanity: the biome placed at each place of the biome map"""
+        """Biome Sanity: the biome placed at each place of the biome map (the paths are in the entrances)"""
         if not self.options.biome_sanity.value:
             return
-        spoiler_handle.write(f"\n\nPokeRogue biome map ({self.player_name}):\n")
+        spoiler_handle.write(f"\n\nPokeRogue biome map ({self.player_name}), place of the base game -> biome of the seed:\n")
         for place in sorted(self.biome_map, key=lambda p: (BIOME_DEPTHS[p], BIOME_NAMES[p])):
             biome = self.biome_map[place]
-            links = ", ".join(BIOME_NAMES[link] for link in self.biome_links[biome])
-            spoiler_handle.write(f"  {BIOME_NAMES[place]} -> {BIOME_NAMES[biome]} (floors block {BIOME_DEPTHS[place]},"
-                                 f" leads to: {links or '-'})\n")
+            spoiler_handle.write(f"  {BIOME_NAMES[place]} -> {BIOME_NAMES[biome]}\n")
 
     def uses_biome_passes(self) -> bool:
         """`biome_passes: true`: every biome but the Town and the End needs its pass"""
@@ -618,6 +629,7 @@ class PokeRogueWorld(World):
         return location
 
     def create_regions(self) -> None:
+        self.log_biome_entrances()
         menu = Region("Menu", self.player, self.multiworld)
         self.multiworld.regions.append(menu)
 

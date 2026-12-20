@@ -180,7 +180,9 @@ class BiomePasses(Choice):
 class BiomeSanity(Toggle):
     """Shuffles the biomes: the paths between them keep their shape, but each place of the biome map (except the
     Town, always first, and the End, always last) holds another biome. E.g. the Town may lead to the Volcano, which
-    leads to the biomes now placed where the Grass, the Metropolis and the Lake were."""
+    leads to the biomes now placed where the Grass, the Metropolis and the Lake were.
+    The destinations offered only sometimes in the base game are always offered. The paths are listed with the
+    entrances in the spoiler log, and drawn on the biome map of the in-game tracker."""
     display_name = "Biome Sanity"
 
 

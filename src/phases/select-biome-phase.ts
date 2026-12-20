@@ -82,7 +82,8 @@ export class SelectBiomePhase extends BattlePhase {
       const links =
         allBiomeLinks.length === 1 ? allBiomeLinks : allBiomeLinks.filter(b => !Array.isArray(b) || !randSeedInt(b[1]));
       const biomes = links.map(b => (Array.isArray(b) ? b[0] : b));
-      this.showBiomeChoices([...biomes, ...flyBiomes.filter(b => !biomes.includes(b))]);
+      const flyOnly = flyBiomes.filter(b => !biomes.includes(b));
+      this.showBiomeChoices([...biomes, ...flyOnly], flyOnly);
       return;
     }
     if (allBiomeLinks.length > 1 || (forcedBiomes != null && forcedBiomes.length > 1)) {
@@ -146,7 +147,8 @@ export class SelectBiomePhase extends BattlePhase {
     const hasMap = !!globalScene.findModifier(m => m instanceof MapModifier);
     const choices = hasMap && !unlocked.includes(BiomeId.TOWN) ? [...unlocked, BiomeId.TOWN] : unlocked;
     // Fly Ticket (with the Map): the biomes already visited
-    choices.push(...flyBiomes.filter(b => !choices.includes(b)));
+    const flyOnly = flyBiomes.filter(b => !choices.includes(b));
+    choices.push(...flyOnly);
 
     if (unlocked.length === 0 && flyBiomes.length === 0) {
       globalScene.ui.showText(apText("biomeFallback"), null, () => this.setNextBiomeAndEnd(BiomeId.TOWN), null, true);
@@ -160,17 +162,20 @@ export class SelectBiomePhase extends BattlePhase {
       this.setNextBiomeAndEnd(randSeedItem(choices));
       return;
     }
-    this.showBiomeChoices(choices);
+    this.showBiomeChoices(choices, flyOnly);
   }
 
-  /** Lets the player choose the next biome (Map) */
-  private showBiomeChoices(choices: BiomeId[]): void {
-    const hints = getBiomeChoiceHints(choices, globalScene.currentBattle.waveIndex + 1);
+  /**
+   * Lets the player choose the next biome (Map)
+   * @param flyOnly - The choices offered only thanks to the Fly Ticket
+   */
+  private showBiomeChoices(choices: BiomeId[], flyOnly: BiomeId[] = []): void {
+    const hints = getBiomeChoiceHints(choices);
     globalScene.ui.setMode(UiMode.OPTION_SELECT, {
       options: choices.map(
         b =>
           ({
-            label: colorBiomeChoice(getBiomeName(b), hints.get(b)),
+            label: formatBiomeChoice(getBiomeName(b), hints.get(b), flyOnly.includes(b)),
             handler: () => {
               globalScene.ui.setMode(UiMode.MESSAGE);
               this.setNextBiomeAndEnd(b);
@@ -218,21 +223,19 @@ export class SelectBiomePhase extends BattlePhase {
 }
 
 /**
- * Archipelago: colour of a biome name in the biome choice, with the colours of the move names in battle (super
- * effective: checks left, not very effective: leads to checks) and of an empty move (out of logic)
+ * Archipelago: name of a biome in the biome choice. Green: never visited, red: all its checks are done, usual color:
+ * visited, with checks left. In italics: offered only thanks to the Fly Ticket.
  */
-function colorBiomeChoice(name: string, hint?: BiomeChoiceHint): string {
-  let color: string | undefined;
+function formatBiomeChoice(name: string, hint: BiomeChoiceHint | undefined, flyOnly: boolean): string {
+  const label = flyOnly ? `[i]${name}[/i]` : name;
   switch (hint) {
-    case "checks":
-      color = getTypeDamageMultiplierColor(2, "offense", settings.display.typeHintsMode === TypeHints.HIGH_CONTRAST);
-      break;
-    case "leads":
-      color = getTypeDamageMultiplierColor(0.5, "offense");
-      break;
-    case "outOfLogic":
-      color = getTextColor(TextStyle.MOVE_PP_EMPTY);
-      break;
+    case "new": {
+      const highContrast = settings.display.typeHintsMode === TypeHints.HIGH_CONTRAST;
+      return `[color=${getTypeDamageMultiplierColor(2, "offense", highContrast)}]${label}[/color]`;
+    }
+    case "done":
+      return `[color=${getTextColor(TextStyle.MOVE_PP_EMPTY)}]${label}[/color]`;
+    default:
+      return label;
   }
-  return color ? `[color=${color}]${name}[/color]` : name;
 }

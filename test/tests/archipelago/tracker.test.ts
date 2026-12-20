@@ -1,4 +1,11 @@
-import { countDexLeftInBiome, getBiomeChoiceHints, getTrackerTabs, type TrackerTab } from "#app/archipelago/ap-tracker";
+import { getNextPlace, MAP_BOX_HEIGHT, MAP_BOX_WIDTH, MAP_PATHS, MAP_PLACES } from "#app/archipelago/ap-biome-map";
+import {
+  countDexLeftInBiome,
+  getBiomeChoiceHints,
+  getTrackerMap,
+  getTrackerTabs,
+  type TrackerTab,
+} from "#app/archipelago/ap-tracker";
 import {
   ApDexsanityMode,
   ApLocationMode,
@@ -7,6 +14,7 @@ import {
   getDexLocationId,
   getWaveLocationId,
 } from "#app/archipelago/archipelago";
+import { allBiomes } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
 import { SpeciesId } from "#enums/species-id";
 import { GameManager } from "#test/framework/game-manager";
@@ -21,6 +29,7 @@ interface Seed {
   receivedBiomePasses?: BiomeId[];
   map?: boolean;
   fly?: boolean;
+  entered?: BiomeId[];
   checked?: number[];
   shopCount?: number;
   dexsanity?: ApDexsanityMode;
@@ -43,6 +52,7 @@ function useSeed(seed: Seed): void {
   vi.spyOn(archipelago, "hasEndPass").mockReturnValue(false);
   vi.spyOn(archipelago, "hasMap").mockReturnValue(seed.map ?? false);
   vi.spyOn(archipelago, "hasFlyTicket").mockReturnValue(seed.fly ?? false);
+  vi.spyOn(archipelago, "isBiomeEntered").mockImplementation(biome => (seed.entered ?? []).includes(biome));
   vi.spyOn(archipelago, "getShopItemCount").mockReturnValue(seed.shopCount ?? 0);
   vi.spyOn(archipelago, "getShopItemsPerTier").mockReturnValue(10);
   vi.spyOn(archipelago, "getShopTierWaves").mockReturnValue([1, 21, 51, 81, 111, 141, 171]);
@@ -143,7 +153,7 @@ describe("Archipelago - in-game tracker", () => {
     expect(archipelago.mapBiomeLinks([BiomeId.GRASS, BiomeId.PLAINS, [BiomeId.VOLCANO, 3]])).toEqual([
       BiomeId.GRASS,
       BiomeId.VOLCANO,
-      [BiomeId.PLAINS, 3],
+      BiomeId.PLAINS,
     ]);
   });
 
@@ -192,24 +202,72 @@ describe("Archipelago - in-game tracker", () => {
     expect(group(biomes, lockedLabels[0]).status).toBe("locked");
   });
 
-  it("colors the biome choices: checks left, leads to checks, emptied, out of logic", () => {
+  it("tells the biome choices apart: never visited, visited with checks left, all checks done", () => {
     const plainsDone = Array.from({ length: 10 }, (_, i) => getBiomeLocationId(BiomeId.PLAINS, i + 1));
-    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5, map: true });
-    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("checks");
+    const hint = (seed: Seed) => {
+      vi.restoreAllMocks();
+      useSeed(seed);
+      return getBiomeChoiceHints([BiomeId.PLAINS]).get(BiomeId.PLAINS);
+    };
+    const mode = ApLocationMode.BIOME_FLOORS;
+    expect(hint({ mode })).toBe("new");
+    expect(hint({ mode, entered: [BiomeId.PLAINS] })).toBe("visited");
+    // Older profiles: a check of the biome was sent
+    expect(hint({ mode, checked: plainsDone.slice(0, 3) })).toBe("visited");
+    expect(hint({ mode, entered: [BiomeId.PLAINS], checked: plainsDone })).toBe("done");
+    // No check in the biomes: never "done"
+    expect(hint({})).toBe("new");
+    expect(hint({ entered: [BiomeId.PLAINS] })).toBe("visited");
+  });
+
+  it("draws a path for each link of the biome map, and lets the cursor go everywhere", () => {
+    for (const [place, { biomeLinks }] of allBiomes) {
+      const targets = biomeLinks.map(link => (Array.isArray(link) ? link[0] : link)).sort();
+      expect([...(MAP_PATHS.get(place)?.keys() ?? [])].sort()).toEqual(targets);
+      for (const [target, points] of MAP_PATHS.get(place) ?? []) {
+        for (const [end, point] of [
+          [place, points[0]],
+          [target, points.at(-1)!],
+        ] as const) {
+          const [x, y] = MAP_PLACES.get(end)!;
+          expect(Math.abs(point[0] - x)).toBeLessThanOrEqual(MAP_BOX_WIDTH / 2 + 10);
+          expect(Math.abs(point[1] - y)).toBeLessThanOrEqual(MAP_BOX_HEIGHT / 2 + 10);
+        }
+      }
+    }
+    const seen = new Set<BiomeId>([BiomeId.TOWN]);
+    for (const place of seen) {
+      for (const direction of ["up", "down", "left", "right"] as const) {
+        const next = getNextPlace(place, direction);
+        if (next !== null) {
+          seen.add(next);
+        }
+      }
+    }
+    expect(seen.size).toBe(MAP_PLACES.size);
+  });
+
+  it("shows each biome at its place of the map, always offered with Biome Sanity", () => {
+    useSeed({ mode: ApLocationMode.BIOME_FLOORS });
+    const slum = getTrackerMap().find(p => p.place === BiomeId.SLUM)!;
+    expect(slum.links).toContainEqual({ place: BiomeId.SWAMP, biome: BiomeId.SWAMP, weight: 2 });
 
     vi.restoreAllMocks();
-    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5, map: true, checked: plainsDone });
-    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("leads");
-
-    // No Floor Pass left to go further
-    vi.restoreAllMocks();
-    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 1, map: true, checked: plainsDone });
-    expect(getBiomeChoiceHints([BiomeId.PLAINS], 11).get(BiomeId.PLAINS)).toBe("empty");
-
-    // Without the Map, the biomes after the Plains are out of logic
-    vi.restoreAllMocks();
-    useSeed({ mode: ApLocationMode.BIOME_FLOORS, passes: 5 });
-    expect(getBiomeChoiceHints([BiomeId.GRASS], 21).get(BiomeId.GRASS)).toBe("outOfLogic");
+    useSeed({
+      mode: ApLocationMode.BIOME_FLOORS,
+      biomeMap: [
+        [BiomeId.SLUM, BiomeId.VOLCANO],
+        [BiomeId.VOLCANO, BiomeId.SWAMP],
+        [BiomeId.SWAMP, BiomeId.SLUM],
+      ],
+    });
+    const shuffled = getTrackerMap().find(p => p.place === BiomeId.SLUM)!;
+    expect(shuffled).toMatchObject({ biome: BiomeId.VOLCANO, total: 10, visited: false });
+    expect(shuffled.links).toContainEqual({ place: BiomeId.SWAMP, biome: BiomeId.SLUM, weight: 1 });
+    expect(archipelago.mapBiomeLinks([BiomeId.CONSTRUCTION_SITE, [BiomeId.SWAMP, 2]])).toEqual([
+      BiomeId.CONSTRUCTION_SITE,
+      BiomeId.SLUM,
+    ]);
   });
 
   it("counts the Dexsanity Pokémon left in a biome", () => {

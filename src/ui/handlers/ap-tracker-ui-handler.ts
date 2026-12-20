@@ -1,7 +1,7 @@
 /**
  * In-game tracker of the Archipelago mode (opened from the menu): the checks of the seed by tab (floors, biomes,
- * shop, Pokédex), grouped (floor block, biome, shop tier), then the checks of a group. Playable with the keyboard,
- * a gamepad or the touch controls (directions, A, B).
+ * shop, Pokédex), grouped (floor block, biome, shop tier), then the checks of a group; and the biome map. Playable
+ * with the keyboard, a gamepad or the touch controls (directions, A, B).
  */
 import { apText } from "#app/archipelago/ap-messages";
 import { getTrackerTabs, type TrackerStatus, type TrackerTab } from "#app/archipelago/ap-tracker";
@@ -9,15 +9,19 @@ import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { Button } from "#enums/buttons";
 import { TextStyle } from "#enums/text-style";
+import { ApBiomeMap } from "#ui/ap-biome-map";
 import { addTextObject } from "#ui/text";
 import { UiHandler } from "#ui/ui-handler";
 import { addWindow } from "#ui/ui-theme";
+import { getBiomeName } from "#utils/common";
 import Phaser from "phaser";
 
 /** Rows shown at once */
 const ROWS = 8;
 const HEADER_HEIGHT = 36;
 const ROW_HEIGHT = 16;
+/** Description of the selected place of the biome map */
+const MAP_INFO_HEIGHT = 34;
 
 /** Colour of each state (with the usual text shadow) */
 const STATUS_COLORS: Record<TrackerStatus, string> = {
@@ -50,6 +54,13 @@ export class ApTrackerUiHandler extends UiHandler {
   private cursorObj: Phaser.GameObjects.Image;
   private arrowUp: Phaser.GameObjects.Sprite;
   private arrowDown: Phaser.GameObjects.Sprite;
+  private header: Phaser.GameObjects.Container;
+  private map: ApBiomeMap;
+  private mapInfo: Phaser.GameObjects.Container;
+  private mapNameText: Phaser.GameObjects.Text;
+  private mapLinksText: Phaser.GameObjects.Text;
+  /** Biome map: a place is selected (closer view) */
+  private exploring = false;
 
   private tabs: TrackerTab[] = [];
   private tabIndex = 0;
@@ -73,7 +84,19 @@ export class ApTrackerUiHandler extends UiHandler {
     this.summaryText = addTextObject(8, 20, "", TextStyle.STATS_LABEL).setOrigin(0);
     this.helpText = addTextObject(width - 10, 6, apText("trackerHelp"), TextStyle.STATS_LABEL).setOrigin(1, 0);
     const bodyBg = addWindow(0, HEADER_HEIGHT, width - 2, height - HEADER_HEIGHT - 2).setOrigin(0);
-    this.container.add([headerBg, this.titleText, this.helpText, this.summaryText, bodyBg]);
+    this.map = new ApBiomeMap(STATUS_COLORS);
+    this.header = globalScene.add.container(0, 0, [headerBg, this.titleText, this.helpText, this.summaryText]);
+    this.container.add([bodyBg, this.map, this.header]);
+
+    const infoBg = addWindow(0, 0, width - 2, MAP_INFO_HEIGHT).setOrigin(0);
+    this.mapNameText = addTextObject(8, 5, "", TextStyle.STATS_LABEL).setOrigin(0);
+    this.mapLinksText = addTextObject(8, 18, "", TextStyle.STATS_LABEL).setOrigin(0);
+    this.mapInfo = globalScene.add.container(0, height - MAP_INFO_HEIGHT - 2, [
+      infoBg,
+      this.mapNameText,
+      this.mapLinksText,
+    ]);
+    this.container.add(this.mapInfo);
 
     for (let i = 0; i < ROWS; i++) {
       const y = HEADER_HEIGHT + 6 + i * ROW_HEIGHT;
@@ -102,6 +125,7 @@ export class ApTrackerUiHandler extends UiHandler {
     this.groupCursor = 0;
     this.cursor = 0;
     this.scroll = 0;
+    this.exploring = false;
 
     this.container.setActive(true).setVisible(true);
     this.arrowUp.setActive(true).play("prompt");
@@ -139,6 +163,7 @@ export class ApTrackerUiHandler extends UiHandler {
 
   private render(): void {
     const tab = this.tabs[this.tabIndex];
+    this.renderMap(tab?.key === "map");
     if (!tab) {
       this.titleText.setText(apText("trackerTitle"));
       this.summaryText.setText(apText("trackerEmpty"));
@@ -166,7 +191,10 @@ export class ApTrackerUiHandler extends UiHandler {
         }
       : { done: tab.done, total: tab.total, available: tab.available };
     this.summaryText.setText(apText("trackerSummary", summary));
-    this.helpText.setText(apText("trackerHelp"));
+    // Next to the summary for the biome map, whose title is longer
+    this.helpText
+      .setText(apText(tab.key === "map" ? "trackerMapHelp" : "trackerHelp"))
+      .setY(tab.key === "map" ? 20 : 6);
 
     const rows = this.getRows();
     for (let i = 0; i < ROWS; i++) {
@@ -181,8 +209,79 @@ export class ApTrackerUiHandler extends UiHandler {
     this.arrowDown.setVisible(this.scroll + ROWS < rows.length);
   }
 
+  /** Biome map: the whole map, or the selected place with the biomes it leads to */
+  private renderMap(shown: boolean): void {
+    this.mapInfo.setVisible(shown && this.exploring);
+    this.header.setVisible(!(shown && this.exploring));
+    if (!shown) {
+      if (this.map.visible) {
+        this.map.close();
+      }
+      return;
+    }
+    if (!this.map.visible) {
+      this.map.open();
+    }
+    if (!this.exploring) {
+      this.map.showOverview(HEADER_HEIGHT);
+      return;
+    }
+
+    const place = this.map.showSelected(MAP_INFO_HEIGHT);
+    const details = [
+      getBiomeName(place.biome),
+      place.total > 0 ? apText("trackerMapChecks", { done: place.done, total: place.total }) : "",
+      apText(STATUS_TEXT_KEYS[place.status]),
+      place.visited ? "" : apText("trackerMapNew"),
+      this.map.isCurrent(place.place) ? apText("trackerMapHere") : "",
+    ];
+    this.mapNameText.setText(details.filter(d => d !== "").join(" - ")).setColor(STATUS_COLORS[place.status]);
+    const biomes = place.links
+      .map(link => getBiomeName(link.biome) + (link.weight > 1 ? ` (${Math.floor(100 / link.weight)} %)` : ""))
+      .join(", ");
+    this.mapLinksText.setText(biomes ? apText("trackerMapLinks", { biomes }) : apText("trackerMapEnd"));
+    for (const text of [this.mapNameText, this.mapLinksText]) {
+      text.setScale(1 / 6);
+      text.setScale(Math.min(1 / 6, ((globalScene.scaledCanvas.width - 18) / text.displayWidth) * text.scale));
+    }
+  }
+
+  /** Inputs of the biome map; `null` for those of any tab */
+  private processMapInput(button: Button): boolean | null {
+    if (!this.exploring) {
+      if (button !== Button.ACTION) {
+        return null;
+      }
+      this.exploring = true;
+      return true;
+    }
+    switch (button) {
+      case Button.ACTION:
+      case Button.CANCEL:
+        this.exploring = false;
+        return true;
+      case Button.UP:
+        return this.map.move("up");
+      case Button.DOWN:
+        return this.map.move("down");
+      case Button.LEFT:
+        return this.map.move("left");
+      case Button.RIGHT:
+        return this.map.move("right");
+    }
+    return false;
+  }
+
   processInput(button: Button): boolean {
     const ui = this.getUi();
+    const onMap = this.tabs[this.tabIndex]?.key === "map" ? this.processMapInput(button) : null;
+    if (onMap !== null) {
+      if (onMap) {
+        this.render();
+        ui.playSelect();
+      }
+      return onMap;
+    }
     const rows = this.getRows();
     let success = false;
 
@@ -234,7 +333,7 @@ export class ApTrackerUiHandler extends UiHandler {
   /** Moves the cursor (and scrolls to keep it on screen); `false` outside of the rows */
   private moveCursorTo(position: number): boolean {
     const count = this.getRows().length;
-    if (position < 0 || (count > 0 && position >= count)) {
+    if (position < 0 || (position > 0 && position >= count)) {
       return false;
     }
     this.cursor = Math.max(0, position);
@@ -251,6 +350,7 @@ export class ApTrackerUiHandler extends UiHandler {
 
   clear(): void {
     super.clear();
+    this.map.close();
     this.container.setVisible(false).setActive(false);
   }
 }
