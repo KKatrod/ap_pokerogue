@@ -3,7 +3,6 @@ import { TextStyle } from "#enums/text-style";
 import { addTextObject } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
 import { fixedInt } from "#utils/common";
-import { AP_ITEM_ICON_TEXTURE } from "./ap-icon";
 
 /** One item sent to the multiworld by a check */
 export interface ApSentEntry {
@@ -14,6 +13,8 @@ export interface ApSentEntry {
   tint: number;
   /** Name of the check (location) that sent the item, shown under it */
   location?: string;
+  /** Icon of the item */
+  texture: string;
 }
 
 const WIDTH = 132;
@@ -77,7 +78,7 @@ export class ArchipelagoCheckBar extends Phaser.GameObjects.Container {
 
     let y = TITLE_HEIGHT;
     for (const entry of panel.entries) {
-      const icon = globalScene.add.image(PADDING, y + 1, AP_ITEM_ICON_TEXTURE).setOrigin(0);
+      const icon = globalScene.add.image(PADDING, y + 1, entry.texture).setOrigin(0);
       icon.setDisplaySize(ICON_SIZE, ICON_SIZE);
       const playerText = addTextObject(WIDTH - PADDING, y + 1, entry.player, TextStyle.WINDOW_ALT, {
         fontSize: "45px",

@@ -1,4 +1,5 @@
 import { applyAbAttrs } from "#abilities/apply-ab-attrs";
+import { apHooks } from "#app/archipelago/ap-hooks";
 import { timedEventManager } from "#app/global-event-manager";
 import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
@@ -517,7 +518,7 @@ export class Arena {
 
   // #region Trainers
 
-  public randomTrainerType(waveIndex: number, isBoss = false): TrainerType {
+  public randomTrainerType(waveIndex: number, isBoss = false, isRegularBattle = false): TrainerType {
     const isTrainerBoss =
       this.trainerPool[BiomePoolTier.BOSS].length > 0
       && (globalScene.gameMode.isTrainerBoss(waveIndex, this.biomeId, globalScene.offsetGym) || isBoss);
@@ -532,7 +533,20 @@ export class Arena {
     }
 
     const tierPool = this.trainerPool[tier];
-    return tierPool.length > 0 ? randSeedItem(tierPool) : TrainerType.BREEDER;
+    const trainerType = tierPool.length > 0 ? randSeedItem(tierPool) : TrainerType.BREEDER;
+
+    // Archipelago Trainersanity: a trainer of the biome not beaten yet first. The regular trainers of the mystery
+    // encounters are left as they are (an encounter needs two different ones).
+    if (globalScene.gameMode.isArchipelago && (isTrainerBoss || isRegularBattle)) {
+      const pool = Object.entries(this.trainerPool)
+        .filter(([poolTier]) => Number(poolTier) >= BiomePoolTier.BOSS === isTrainerBoss)
+        .flatMap(([, types]) => types);
+      const unbeaten = apHooks.getUnbeatenTrainers([...new Set([...pool, trainerType])]);
+      if (unbeaten.length > 0) {
+        return randSeedItem(unbeaten);
+      }
+    }
+    return trainerType;
   }
 
   // #endregion Trainers

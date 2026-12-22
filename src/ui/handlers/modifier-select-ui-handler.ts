@@ -844,7 +844,7 @@ class ModifierOption extends Phaser.GameObjects.Container {
       // Some entries (Archipelago items) use their own texture instead of the "items" atlas
       const iconTexture = (this.modifierTypeOption.type as { iconTexture?: string } | undefined)?.iconTexture;
       const item = iconTexture
-        ? globalScene.add.sprite(0, 0, iconTexture)
+        ? globalScene.add.sprite(0, 0, iconTexture).setDisplaySize(32, 32)
         : globalScene.add.sprite(0, 0, "items", this.modifierTypeOption.type?.iconImage);
       return item;
     };

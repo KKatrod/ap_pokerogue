@@ -27,6 +27,24 @@
     "codes": "end_pass"
   },
   {
+    "name": "Zygarde Core (needed: core_goal)",
+    "type": "consumable",
+    "img": "images/items/zygarde_core.png",
+    "codes": "zygarde_core",
+    "min_quantity": 0,
+    "max_quantity": 10,
+    "increment": 1
+  },
+  {
+    "name": "Zygarde Cell (needed: cell_goal)",
+    "type": "consumable",
+    "img": "images/items/zygarde_cell.png",
+    "codes": "zygarde_cell",
+    "min_quantity": 0,
+    "max_quantity": 512,
+    "increment": 1
+  },
+  {
     "name": "Biome Pass - Plains",
     "type": "toggle",
     "img": "images/items/biome_pass_1.png",
@@ -322,6 +340,18 @@
         "inherit_codes": false
       }
     ]
+  },
+  {
+    "name": "Trainersanity (option)",
+    "type": "toggle",
+    "img": "images/settings/trainersanity.png",
+    "codes": "trainersanity"
+  },
+  {
+    "name": "More Champions (option): a Gym Leader per biome",
+    "type": "toggle",
+    "img": "images/settings/more_champions.png",
+    "codes": "more_champions"
   },
   {
     "name": "Floor Checks (option): 1 or 2 per floor",

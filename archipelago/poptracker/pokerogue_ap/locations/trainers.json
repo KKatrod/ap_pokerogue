@@ -1,0 +1,1869 @@
+[
+  {
+    "name": "Trainers - Town",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Youngster",
+        "access_rules": ["$trainer_reachable|class_0,[$trainer_in_logic|class_0]"],
+        "visibility_rules": ["$trainer_in_list|63"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Plains",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Cilan (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_1,[$trainer_in_logic|leader_1]"],
+        "visibility_rules": ["$trainer_in_list|233"]
+      },
+      {
+        "name": "Chili (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_1,[$trainer_in_logic|leader_1]"],
+        "visibility_rules": ["$trainer_in_list|234"]
+      },
+      {
+        "name": "Cress (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_1,[$trainer_in_logic|leader_1]"],
+        "visibility_rules": ["$trainer_in_list|235"]
+      },
+      {
+        "name": "Cheren (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_1,[$trainer_in_logic|leader_1]"],
+        "visibility_rules": ["$trainer_in_list|236"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_1,[$trainer_in_logic|class_1]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_1,[$trainer_in_logic|class_1]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_1,[$trainer_in_logic|class_1]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Cyclist",
+        "access_rules": ["$trainer_reachable|class_1,[$trainer_in_logic|class_1]"],
+        "visibility_rules": ["$trainer_in_list|16"]
+      },
+      {
+        "name": "Twins",
+        "access_rules": ["$trainer_reachable|class_1,[$trainer_in_logic|class_1]"],
+        "visibility_rules": ["$trainer_in_list|58"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Grass",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Erika (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_2,[$trainer_in_logic|leader_2]"],
+        "visibility_rules": ["$trainer_in_list|203"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Aroma Lady",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|2"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Camper",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|13"]
+      },
+      {
+        "name": "Pokefan",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|41"]
+      },
+      {
+        "name": "School Kid",
+        "access_rules": ["$trainer_reachable|class_2,[$trainer_in_logic|class_2]"],
+        "visibility_rules": ["$trainer_in_list|56"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Lake",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Crasher Wake (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_9,[$trainer_in_logic|leader_9]"],
+        "visibility_rules": ["$trainer_in_list|228"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Fisherman",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|23"]
+      },
+      {
+        "name": "Parasol Lady",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|39"]
+      },
+      {
+        "name": "Young Couple",
+        "access_rules": ["$trainer_reachable|class_9,[$trainer_in_logic|class_9]"],
+        "visibility_rules": ["$trainer_in_list|62"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Metropolis",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Whitney (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_4,[$trainer_in_logic|leader_4]"],
+        "visibility_rules": ["$trainer_in_list|210"]
+      },
+      {
+        "name": "Norman (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_4,[$trainer_in_logic|leader_4]"],
+        "visibility_rules": ["$trainer_in_list|220"]
+      },
+      {
+        "name": "Iono (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_4,[$trainer_in_logic|leader_4]"],
+        "visibility_rules": ["$trainer_in_list|268"]
+      },
+      {
+        "name": "Larry (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_4,[$trainer_in_logic|leader_4]"],
+        "visibility_rules": ["$trainer_in_list|270"]
+      },
+      {
+        "name": "Artist",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|3"]
+      },
+      {
+        "name": "Beauty",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|7"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Clerk",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|14"]
+      },
+      {
+        "name": "Cyclist",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|16"]
+      },
+      {
+        "name": "Depot Agent",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|18"]
+      },
+      {
+        "name": "Guitarist",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|24"]
+      },
+      {
+        "name": "Officer",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|38"]
+      },
+      {
+        "name": "Rich Kid",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|46"]
+      },
+      {
+        "name": "Waiter",
+        "access_rules": ["$trainer_reachable|class_4,[$trainer_in_logic|class_4]"],
+        "visibility_rules": ["$trainer_in_list|60"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Beach",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Misty (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_8,[$trainer_in_logic|leader_8]"],
+        "visibility_rules": ["$trainer_in_list|201"]
+      },
+      {
+        "name": "Kofu (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_8,[$trainer_in_logic|leader_8]"],
+        "visibility_rules": ["$trainer_in_list|269"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Fisherman",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|23"]
+      },
+      {
+        "name": "Sailor",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|49"]
+      },
+      {
+        "name": "Swimmer",
+        "access_rules": ["$trainer_reachable|class_8,[$trainer_in_logic|class_8]"],
+        "visibility_rules": ["$trainer_in_list|57"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 124
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Construction Site",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Lt. Surge (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_26,[$trainer_in_logic|leader_26]"],
+        "visibility_rules": ["$trainer_in_list|202"]
+      },
+      {
+        "name": "Chuck (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_26,[$trainer_in_logic|leader_26]"],
+        "visibility_rules": ["$trainer_in_list|212"]
+      },
+      {
+        "name": "Wattson (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_26,[$trainer_in_logic|leader_26]"],
+        "visibility_rules": ["$trainer_in_list|218"]
+      },
+      {
+        "name": "Officer",
+        "access_rules": ["$trainer_reachable|class_26,[$trainer_in_logic|class_26]"],
+        "visibility_rules": ["$trainer_in_list|38"]
+      },
+      {
+        "name": "Worker",
+        "access_rules": ["$trainer_reachable|class_26,[$trainer_in_logic|class_26]"],
+        "visibility_rules": ["$trainer_in_list|61"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Slum",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Piers (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_30,[$trainer_in_logic|leader_30]"],
+        "visibility_rules": ["$trainer_in_list|263"]
+      },
+      {
+        "name": "Baker",
+        "access_rules": ["$trainer_reachable|class_30,[$trainer_in_logic|class_30]"],
+        "visibility_rules": ["$trainer_in_list|6"]
+      },
+      {
+        "name": "Biker",
+        "access_rules": ["$trainer_reachable|class_30,[$trainer_in_logic|class_30]"],
+        "visibility_rules": ["$trainer_in_list|8"]
+      },
+      {
+        "name": "Hooligans",
+        "access_rules": ["$trainer_reachable|class_30,[$trainer_in_logic|class_30]"],
+        "visibility_rules": ["$trainer_in_list|28"]
+      },
+      {
+        "name": "Officer",
+        "access_rules": ["$trainer_reachable|class_30,[$trainer_in_logic|class_30]"],
+        "visibility_rules": ["$trainer_in_list|38"]
+      },
+      {
+        "name": "Roughneck",
+        "access_rules": ["$trainer_reachable|class_30,[$trainer_in_logic|class_30]"],
+        "visibility_rules": ["$trainer_in_list|47"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Swamp",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Janine (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_7,[$trainer_in_logic|leader_7]"],
+        "visibility_rules": ["$trainer_in_list|204"]
+      },
+      {
+        "name": "Roxie (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_7,[$trainer_in_logic|leader_7]"],
+        "visibility_rules": ["$trainer_in_list|238"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_7,[$trainer_in_logic|class_7]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_7,[$trainer_in_logic|class_7]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Parasol Lady",
+        "access_rules": ["$trainer_reachable|class_7,[$trainer_in_logic|class_7]"],
+        "visibility_rules": ["$trainer_in_list|39"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Tall Grass",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Gardenia (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_3,[$trainer_in_logic|leader_3]"],
+        "visibility_rules": ["$trainer_in_list|226"]
+      },
+      {
+        "name": "Viola (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_3,[$trainer_in_logic|leader_3]"],
+        "visibility_rules": ["$trainer_in_list|246"]
+      },
+      {
+        "name": "Brassius (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_3,[$trainer_in_logic|leader_3]"],
+        "visibility_rules": ["$trainer_in_list|267"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_3,[$trainer_in_logic|class_3]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Bird Keeper",
+        "access_rules": ["$trainer_reachable|class_3,[$trainer_in_logic|class_3]"],
+        "visibility_rules": ["$trainer_in_list|9"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_3,[$trainer_in_logic|class_3]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Bug Catcher",
+        "access_rules": ["$trainer_reachable|class_3,[$trainer_in_logic|class_3]"],
+        "visibility_rules": ["$trainer_in_list|12"]
+      },
+      {
+        "name": "Ranger",
+        "access_rules": ["$trainer_reachable|class_3,[$trainer_in_logic|class_3]"],
+        "visibility_rules": ["$trainer_in_list|44"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Cave",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Brock (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_13,[$trainer_in_logic|leader_13]"],
+        "visibility_rules": ["$trainer_in_list|200"]
+      },
+      {
+        "name": "Roxanne (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_13,[$trainer_in_logic|leader_13]"],
+        "visibility_rules": ["$trainer_in_list|216"]
+      },
+      {
+        "name": "Roark (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_13,[$trainer_in_logic|leader_13]"],
+        "visibility_rules": ["$trainer_in_list|225"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Backpacker",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|5"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Collector",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|15"]
+      },
+      {
+        "name": "Hiker",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|27"]
+      },
+      {
+        "name": "Ruin Maniac",
+        "access_rules": ["$trainer_reachable|class_13,[$trainer_in_logic|class_13]"],
+        "visibility_rules": ["$trainer_in_list|48"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Dojo",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Brawly (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_20,[$trainer_in_logic|leader_20]"],
+        "visibility_rules": ["$trainer_in_list|217"]
+      },
+      {
+        "name": "Maylene (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_20,[$trainer_in_logic|leader_20]"],
+        "visibility_rules": ["$trainer_in_list|227"]
+      },
+      {
+        "name": "Korrina (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_20,[$trainer_in_logic|leader_20]"],
+        "visibility_rules": ["$trainer_in_list|248"]
+      },
+      {
+        "name": "Bea (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_20,[$trainer_in_logic|leader_20]"],
+        "visibility_rules": ["$trainer_in_list|257"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_20,[$trainer_in_logic|class_20]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 244
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Forest",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Bugsy (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_5,[$trainer_in_logic|leader_5]"],
+        "visibility_rules": ["$trainer_in_list|209"]
+      },
+      {
+        "name": "Burgh (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_5,[$trainer_in_logic|leader_5]"],
+        "visibility_rules": ["$trainer_in_list|239"]
+      },
+      {
+        "name": "Katy (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_5,[$trainer_in_logic|leader_5]"],
+        "visibility_rules": ["$trainer_in_list|266"]
+      },
+      {
+        "name": "Aroma Lady",
+        "access_rules": ["$trainer_reachable|class_5,[$trainer_in_logic|class_5]"],
+        "visibility_rules": ["$trainer_in_list|2"]
+      },
+      {
+        "name": "Bug Catcher",
+        "access_rules": ["$trainer_reachable|class_5,[$trainer_in_logic|class_5]"],
+        "visibility_rules": ["$trainer_in_list|12"]
+      },
+      {
+        "name": "Ranger",
+        "access_rules": ["$trainer_reachable|class_5,[$trainer_in_logic|class_5]"],
+        "visibility_rules": ["$trainer_in_list|44"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Graveyard",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Morty (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_19,[$trainer_in_logic|leader_19]"],
+        "visibility_rules": ["$trainer_in_list|211"]
+      },
+      {
+        "name": "Allister (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_19,[$trainer_in_logic|leader_19]"],
+        "visibility_rules": ["$trainer_in_list|258"]
+      },
+      {
+        "name": "Ryme (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_19,[$trainer_in_logic|leader_19]"],
+        "visibility_rules": ["$trainer_in_list|271"]
+      },
+      {
+        "name": "Hex Maniac",
+        "access_rules": ["$trainer_reachable|class_19,[$trainer_in_logic|class_19]"],
+        "visibility_rules": ["$trainer_in_list|26"]
+      },
+      {
+        "name": "Mysterious Sisters",
+        "access_rules": ["$trainer_reachable|class_19,[$trainer_in_logic|class_19]"],
+        "visibility_rules": ["$trainer_in_list|36"]
+      },
+      {
+        "name": "Psychic",
+        "access_rules": ["$trainer_reachable|class_19,[$trainer_in_logic|class_19]"],
+        "visibility_rules": ["$trainer_in_list|43"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Island",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Nessa (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_40,[$trainer_in_logic|leader_40]"],
+        "visibility_rules": ["$trainer_in_list|255"]
+      },
+      {
+        "name": "Rich",
+        "access_rules": ["$trainer_reachable|class_40,[$trainer_in_logic|class_40]"],
+        "visibility_rules": ["$trainer_in_list|45"]
+      },
+      {
+        "name": "Rich Kid",
+        "access_rules": ["$trainer_reachable|class_40,[$trainer_in_logic|class_40]"],
+        "visibility_rules": ["$trainer_in_list|46"]
+      },
+      {
+        "name": "Young Couple",
+        "access_rules": ["$trainer_reachable|class_40,[$trainer_in_logic|class_40]"],
+        "visibility_rules": ["$trainer_in_list|62"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Power Plant",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Volkner (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_17,[$trainer_in_logic|leader_17]"],
+        "visibility_rules": ["$trainer_in_list|232"]
+      },
+      {
+        "name": "Elesa (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_17,[$trainer_in_logic|leader_17]"],
+        "visibility_rules": ["$trainer_in_list|240"]
+      },
+      {
+        "name": "Clemont (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_17,[$trainer_in_logic|leader_17]"],
+        "visibility_rules": ["$trainer_in_list|250"]
+      },
+      {
+        "name": "Guitarist",
+        "access_rules": ["$trainer_reachable|class_17,[$trainer_in_logic|class_17]"],
+        "visibility_rules": ["$trainer_in_list|24"]
+      },
+      {
+        "name": "Worker",
+        "access_rules": ["$trainer_reachable|class_17,[$trainer_in_logic|class_17]"],
+        "visibility_rules": ["$trainer_in_list|61"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Sea",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Marlon (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_6,[$trainer_in_logic|leader_6]"],
+        "visibility_rules": ["$trainer_in_list|245"]
+      },
+      {
+        "name": "Sailor",
+        "access_rules": ["$trainer_reachable|class_6,[$trainer_in_logic|class_6]"],
+        "visibility_rules": ["$trainer_in_list|49"]
+      },
+      {
+        "name": "Swimmer",
+        "access_rules": ["$trainer_reachable|class_6,[$trainer_in_logic|class_6]"],
+        "visibility_rules": ["$trainer_in_list|57"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Abyss",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Marnie (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_24,[$trainer_in_logic|leader_24]"],
+        "visibility_rules": ["$trainer_in_list|264"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_24,[$trainer_in_logic|class_24]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Veteran",
+        "access_rules": ["$trainer_reachable|class_24,[$trainer_in_logic|class_24]"],
+        "visibility_rules": ["$trainer_in_list|59"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 364
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Badlands",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Clay (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_12,[$trainer_in_logic|leader_12]"],
+        "visibility_rules": ["$trainer_in_list|241"]
+      },
+      {
+        "name": "Grant (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_12,[$trainer_in_logic|leader_12]"],
+        "visibility_rules": ["$trainer_in_list|247"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_12,[$trainer_in_logic|class_12]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Backpacker",
+        "access_rules": ["$trainer_reachable|class_12,[$trainer_in_logic|class_12]"],
+        "visibility_rules": ["$trainer_in_list|5"]
+      },
+      {
+        "name": "Dragon Tamer",
+        "access_rules": ["$trainer_reachable|class_12,[$trainer_in_logic|class_12]"],
+        "visibility_rules": ["$trainer_in_list|20"]
+      },
+      {
+        "name": "Hiker",
+        "access_rules": ["$trainer_reachable|class_12,[$trainer_in_logic|class_12]"],
+        "visibility_rules": ["$trainer_in_list|27"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Factory",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Jasmine (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_21,[$trainer_in_logic|leader_21]"],
+        "visibility_rules": ["$trainer_in_list|213"]
+      },
+      {
+        "name": "Byron (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_21,[$trainer_in_logic|leader_21]"],
+        "visibility_rules": ["$trainer_in_list|230"]
+      },
+      {
+        "name": "Worker",
+        "access_rules": ["$trainer_reachable|class_21,[$trainer_in_logic|class_21]"],
+        "visibility_rules": ["$trainer_in_list|61"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Ice Cave",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Pryce (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_15,[$trainer_in_logic|leader_15]"],
+        "visibility_rules": ["$trainer_in_list|214"]
+      },
+      {
+        "name": "Brycen (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_15,[$trainer_in_logic|leader_15]"],
+        "visibility_rules": ["$trainer_in_list|243"]
+      },
+      {
+        "name": "Wulfric (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_15,[$trainer_in_logic|leader_15]"],
+        "visibility_rules": ["$trainer_in_list|253"]
+      },
+      {
+        "name": "Grusha (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_15,[$trainer_in_logic|leader_15]"],
+        "visibility_rules": ["$trainer_in_list|273"]
+      },
+      {
+        "name": "Snow Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_15,[$trainer_in_logic|class_15]"],
+        "visibility_rules": ["$trainer_in_list|53"]
+      },
+      {
+        "name": "Snow Worker",
+        "access_rules": ["$trainer_reachable|class_15,[$trainer_in_logic|class_15]"],
+        "visibility_rules": ["$trainer_in_list|54"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Jungle",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Ramos (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_27,[$trainer_in_logic|leader_27]"],
+        "visibility_rules": ["$trainer_in_list|249"]
+      },
+      {
+        "name": "Backpacker",
+        "access_rules": ["$trainer_reachable|class_27,[$trainer_in_logic|class_27]"],
+        "visibility_rules": ["$trainer_in_list|5"]
+      },
+      {
+        "name": "Ranger",
+        "access_rules": ["$trainer_reachable|class_27,[$trainer_in_logic|class_27]"],
+        "visibility_rules": ["$trainer_in_list|44"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Laboratory",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Giovanni (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_41,[$trainer_in_logic|leader_41]"],
+        "visibility_rules": ["$trainer_in_list|207"]
+      },
+      {
+        "name": "Scientist",
+        "access_rules": ["$trainer_reachable|class_41,[$trainer_in_logic|class_41]"],
+        "visibility_rules": ["$trainer_in_list|50"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Meadow",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Lenora (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_16,[$trainer_in_logic|leader_16]"],
+        "visibility_rules": ["$trainer_in_list|237"]
+      },
+      {
+        "name": "Milo (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_16,[$trainer_in_logic|leader_16]"],
+        "visibility_rules": ["$trainer_in_list|254"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Aroma Lady",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|2"]
+      },
+      {
+        "name": "Baker",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|6"]
+      },
+      {
+        "name": "Beauty",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|7"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Fairy Tale Girl",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|21"]
+      },
+      {
+        "name": "Musician",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|35"]
+      },
+      {
+        "name": "Parasol Lady",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|39"]
+      },
+      {
+        "name": "Pokefan",
+        "access_rules": ["$trainer_reachable|class_16,[$trainer_in_logic|class_16]"],
+        "visibility_rules": ["$trainer_in_list|41"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 484
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Seabed",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Juan (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_10,[$trainer_in_logic|leader_10]"],
+        "visibility_rules": ["$trainer_in_list|224"]
+      },
+      {
+        "name": "Scuba Diver",
+        "access_rules": ["$trainer_reachable|class_10,[$trainer_in_logic|class_10]"],
+        "visibility_rules": ["$trainer_in_list|51"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Temple",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Fantina (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_29,[$trainer_in_logic|leader_29]"],
+        "visibility_rules": ["$trainer_in_list|229"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_29,[$trainer_in_logic|class_29]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Ruin Maniac",
+        "access_rules": ["$trainer_reachable|class_29,[$trainer_in_logic|class_29]"],
+        "visibility_rules": ["$trainer_in_list|48"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Desert",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Gordie (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_14,[$trainer_in_logic|leader_14]"],
+        "visibility_rules": ["$trainer_in_list|261"]
+      },
+      {
+        "name": "Backpacker",
+        "access_rules": ["$trainer_reachable|class_14,[$trainer_in_logic|class_14]"],
+        "visibility_rules": ["$trainer_in_list|5"]
+      },
+      {
+        "name": "Ruin Maniac",
+        "access_rules": ["$trainer_reachable|class_14,[$trainer_in_logic|class_14]"],
+        "visibility_rules": ["$trainer_in_list|48"]
+      },
+      {
+        "name": "Scientist",
+        "access_rules": ["$trainer_reachable|class_14,[$trainer_in_logic|class_14]"],
+        "visibility_rules": ["$trainer_in_list|50"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Fairy Cave",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Valerie (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_28,[$trainer_in_logic|leader_28]"],
+        "visibility_rules": ["$trainer_in_list|251"]
+      },
+      {
+        "name": "Opal (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_28,[$trainer_in_logic|leader_28]"],
+        "visibility_rules": ["$trainer_in_list|259"]
+      },
+      {
+        "name": "Bede (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_28,[$trainer_in_logic|leader_28]"],
+        "visibility_rules": ["$trainer_in_list|260"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_28,[$trainer_in_logic|class_28]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Beauty",
+        "access_rules": ["$trainer_reachable|class_28,[$trainer_in_logic|class_28]"],
+        "visibility_rules": ["$trainer_in_list|7"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_28,[$trainer_in_logic|class_28]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Fairy Tale Girl",
+        "access_rules": ["$trainer_reachable|class_28,[$trainer_in_logic|class_28]"],
+        "visibility_rules": ["$trainer_in_list|21"]
+      },
+      {
+        "name": "Mysterious Sisters",
+        "access_rules": ["$trainer_reachable|class_28,[$trainer_in_logic|class_28]"],
+        "visibility_rules": ["$trainer_in_list|36"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Mountain",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Falkner (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_11,[$trainer_in_logic|leader_11]"],
+        "visibility_rules": ["$trainer_in_list|208"]
+      },
+      {
+        "name": "Winona (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_11,[$trainer_in_logic|leader_11]"],
+        "visibility_rules": ["$trainer_in_list|221"]
+      },
+      {
+        "name": "Skyla (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_11,[$trainer_in_logic|leader_11]"],
+        "visibility_rules": ["$trainer_in_list|242"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Backpacker",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|5"]
+      },
+      {
+        "name": "Bird Keeper",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|9"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Camper",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|13"]
+      },
+      {
+        "name": "Hiker",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|27"]
+      },
+      {
+        "name": "Pilot",
+        "access_rules": ["$trainer_reachable|class_11,[$trainer_in_logic|class_11]"],
+        "visibility_rules": ["$trainer_in_list|40"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Ruins",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Sabrina (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_22,[$trainer_in_logic|leader_22]"],
+        "visibility_rules": ["$trainer_in_list|205"]
+      },
+      {
+        "name": "Tate (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_22,[$trainer_in_logic|leader_22]"],
+        "visibility_rules": ["$trainer_in_list|222"]
+      },
+      {
+        "name": "Liza (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_22,[$trainer_in_logic|leader_22]"],
+        "visibility_rules": ["$trainer_in_list|223"]
+      },
+      {
+        "name": "Tulip (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_22,[$trainer_in_logic|leader_22]"],
+        "visibility_rules": ["$trainer_in_list|272"]
+      },
+      {
+        "name": "Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|1"]
+      },
+      {
+        "name": "Black Belt",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|10"]
+      },
+      {
+        "name": "Collector",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|15"]
+      },
+      {
+        "name": "Hex Maniac",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|26"]
+      },
+      {
+        "name": "Psychic",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|43"]
+      },
+      {
+        "name": "Ruin Maniac",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|48"]
+      },
+      {
+        "name": "Scientist",
+        "access_rules": ["$trainer_reachable|class_22,[$trainer_in_logic|class_22]"],
+        "visibility_rules": ["$trainer_in_list|50"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 604
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Snowy Forest",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Candice (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_31,[$trainer_in_logic|leader_31]"],
+        "visibility_rules": ["$trainer_in_list|231"]
+      },
+      {
+        "name": "Melony (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_31,[$trainer_in_logic|leader_31]"],
+        "visibility_rules": ["$trainer_in_list|262"]
+      },
+      {
+        "name": "Snow Ace Trainer",
+        "access_rules": ["$trainer_reachable|class_31,[$trainer_in_logic|class_31]"],
+        "visibility_rules": ["$trainer_in_list|53"]
+      },
+      {
+        "name": "Snow Worker",
+        "access_rules": ["$trainer_reachable|class_31,[$trainer_in_logic|class_31]"],
+        "visibility_rules": ["$trainer_in_list|54"]
+      },
+      {
+        "name": "Young Couple",
+        "access_rules": ["$trainer_reachable|class_31,[$trainer_in_logic|class_31]"],
+        "visibility_rules": ["$trainer_in_list|62"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Space",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Olympia (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_25,[$trainer_in_logic|leader_25]"],
+        "visibility_rules": ["$trainer_in_list|252"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_25,[$trainer_in_logic|class_25]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Volcano",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Blaine (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_18,[$trainer_in_logic|leader_18]"],
+        "visibility_rules": ["$trainer_in_list|206"]
+      },
+      {
+        "name": "Flannery (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_18,[$trainer_in_logic|leader_18]"],
+        "visibility_rules": ["$trainer_in_list|219"]
+      },
+      {
+        "name": "Kabu (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_18,[$trainer_in_logic|leader_18]"],
+        "visibility_rules": ["$trainer_in_list|256"]
+      },
+      {
+        "name": "Breeder",
+        "access_rules": ["$trainer_reachable|class_18,[$trainer_in_logic|class_18]"],
+        "visibility_rules": ["$trainer_in_list|11"]
+      },
+      {
+        "name": "Dragon Tamer",
+        "access_rules": ["$trainer_reachable|class_18,[$trainer_in_logic|class_18]"],
+        "visibility_rules": ["$trainer_in_list|20"]
+      },
+      {
+        "name": "Firebreather",
+        "access_rules": ["$trainer_reachable|class_18,[$trainer_in_logic|class_18]"],
+        "visibility_rules": ["$trainer_in_list|22"]
+      },
+      {
+        "name": "Hiker",
+        "access_rules": ["$trainer_reachable|class_18,[$trainer_in_logic|class_18]"],
+        "visibility_rules": ["$trainer_in_list|27"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Wasteland",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Clair (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_23,[$trainer_in_logic|leader_23]"],
+        "visibility_rules": ["$trainer_in_list|215"]
+      },
+      {
+        "name": "Drayden (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_23,[$trainer_in_logic|leader_23]"],
+        "visibility_rules": ["$trainer_in_list|244"]
+      },
+      {
+        "name": "Raihan (Gym Leader)",
+        "access_rules": ["$trainer_reachable|leader_23,[$trainer_in_logic|leader_23]"],
+        "visibility_rules": ["$trainer_in_list|265"]
+      },
+      {
+        "name": "Dragon Tamer",
+        "access_rules": ["$trainer_reachable|class_23,[$trainer_in_logic|class_23]"],
+        "visibility_rules": ["$trainer_in_list|20"]
+      },
+      {
+        "name": "Veteran",
+        "access_rules": ["$trainer_reachable|class_23,[$trainer_in_logic|class_23]"],
+        "visibility_rules": ["$trainer_in_list|59"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Kanto League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Lorelei (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|300"]
+      },
+      {
+        "name": "Bruno (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|301"]
+      },
+      {
+        "name": "Agatha (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|302"]
+      },
+      {
+        "name": "Lance (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|303"]
+      },
+      {
+        "name": "Blue (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|350"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Johto League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Will (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|304"]
+      },
+      {
+        "name": "Koga (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|305"]
+      },
+      {
+        "name": "Bruno (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|301"]
+      },
+      {
+        "name": "Karen (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|306"]
+      },
+      {
+        "name": "Red (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|351"]
+      },
+      {
+        "name": "Lance (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|352"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 724
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Hoenn League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Sidney (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|307"]
+      },
+      {
+        "name": "Phoebe (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|308"]
+      },
+      {
+        "name": "Glacia (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|309"]
+      },
+      {
+        "name": "Drake (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|310"]
+      },
+      {
+        "name": "Steven (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|353"]
+      },
+      {
+        "name": "Wallace (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|354"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Sinnoh League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Aaron (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|311"]
+      },
+      {
+        "name": "Bertha (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|312"]
+      },
+      {
+        "name": "Flint (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|313"]
+      },
+      {
+        "name": "Lucian (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|314"]
+      },
+      {
+        "name": "Cynthia (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|355"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Unova League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Shauntal (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|315"]
+      },
+      {
+        "name": "Marshal (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|316"]
+      },
+      {
+        "name": "Grimsley (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|317"]
+      },
+      {
+        "name": "Caitlin (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|318"]
+      },
+      {
+        "name": "Alder (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|356"]
+      },
+      {
+        "name": "Iris (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|357"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 675,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Kalos League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Malva (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|319"]
+      },
+      {
+        "name": "Siebold (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|320"]
+      },
+      {
+        "name": "Wikstrom (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|321"]
+      },
+      {
+        "name": "Drasna (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|322"]
+      },
+      {
+        "name": "Diantha (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|358"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 945,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Alola League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Hala (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|323"]
+      },
+      {
+        "name": "Molayne (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|324"]
+      },
+      {
+        "name": "Olivia (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|325"]
+      },
+      {
+        "name": "Acerola (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|326"]
+      },
+      {
+        "name": "Kahili (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|327"]
+      },
+      {
+        "name": "Kukui (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|359"]
+      },
+      {
+        "name": "Hau (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|360"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1215,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Galar League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Marnie (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|328"]
+      },
+      {
+        "name": "Bede (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|329"]
+      },
+      {
+        "name": "Nessa (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|330"]
+      },
+      {
+        "name": "Bea (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|331"]
+      },
+      {
+        "name": "Allister (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|332"]
+      },
+      {
+        "name": "Raihan (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|333"]
+      },
+      {
+        "name": "Leon (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|361"]
+      },
+      {
+        "name": "Mustard (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|362"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 1485,
+        "y": 844
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Paldea League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Rika (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|334"]
+      },
+      {
+        "name": "Poppy (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|335"]
+      },
+      {
+        "name": "Larry (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|336"]
+      },
+      {
+        "name": "Hassel (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|337"]
+      },
+      {
+        "name": "Geeta (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|363"]
+      },
+      {
+        "name": "Nemona (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|364"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 135,
+        "y": 964
+      }
+    ]
+  },
+  {
+    "name": "Trainers - Blueberry League",
+    "visibility_rules": ["trainersanity"],
+    "sections": [
+      {
+        "name": "Crispin (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|338"]
+      },
+      {
+        "name": "Amarys (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|339"]
+      },
+      {
+        "name": "Lacey (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|340"]
+      },
+      {
+        "name": "Drayton (Elite Four)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|341"]
+      },
+      {
+        "name": "Kieran (Champion)",
+        "access_rules": ["$league_reachable"],
+        "visibility_rules": ["$trainer_in_list|365"]
+      }
+    ],
+    "map_locations": [
+      {
+        "map": "trainers",
+        "x": 405,
+        "y": 964
+      }
+    ]
+  }
+]

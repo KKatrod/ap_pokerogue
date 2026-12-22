@@ -58,7 +58,9 @@ export class SelectBiomePhase extends BattlePhase {
     // Archipelago Biome Sanity: the links of the place of the biome map holding the current biome, towards the
     // biomes placed at the linked places
     const place = gameMode.isArchipelago ? archipelago.getBiomePlace(currentBiome) : currentBiome;
-    const { biomeLinks } = allBiomes.get(place);
+    // Archipelago Endless: the End leads nowhere, the run goes on from the Town
+    const biomeLinks: BiomeLinks =
+      gameMode.isArchipelagoEndless && place === BiomeId.END ? [BiomeId.TOWN] : allBiomes.get(place).biomeLinks;
     const eventBiomeLinks = timedEventManager.getEventBiomeLinks(place);
     const allBiomeLinks: BiomeLinks = gameMode.isArchipelago
       ? archipelago.mapBiomeLinks([...biomeLinks, ...eventBiomeLinks])

@@ -1395,11 +1395,18 @@ export class BattleScene extends SceneBase {
     let trainer!: Trainer;
     this.executeWithSeedOffset(
       () => {
-        trainer = battleConfig.getTrainer();
+        // Archipelago Trainersanity: a league with someone left to beat
+        const leagueTrainer = this.gameMode.isArchipelago
+          ? apHooks.getLeagueTrainer(this.gameMode.getClassicFixedWave(waveIndex))
+          : null;
+        trainer =
+          leagueTrainer === null ? battleConfig.getTrainer() : new Trainer(leagueTrainer, TrainerVariant.DEFAULT);
       },
       // TODO: This is only used to ensure evil team leaders get pre-generated as the same team, which is EXTREMELY susceptible to internal RNG changes
       // Instead, the save data can store the evil team/gym leader preset used upon run creation
-      (battleConfig.seedOffsetWaveIndex || waveIndex) << 8,
+      // Archipelago Blitz: the first battle of a team (first grunt, first Elite Four member) uses its Classic floor, like
+      // the offset of the following ones, to draw the same team
+      (battleConfig.seedOffsetWaveIndex || this.gameMode.getClassicFixedWave(waveIndex)) << 8,
     );
     this.field.add(trainer);
     resolved.trainer = trainer;
@@ -1457,7 +1464,8 @@ export class BattleScene extends SceneBase {
    * @returns The generated trainer.
    */
   private generateNewBattleTrainer(waveIndex: number): Trainer {
-    const trainerType = activeOverrides.RANDOM_TRAINER_OVERRIDE?.trainerType ?? this.arena.randomTrainerType(waveIndex);
+    const trainerType =
+      activeOverrides.RANDOM_TRAINER_OVERRIDE?.trainerType ?? this.arena.randomTrainerType(waveIndex, false, true);
     const config = trainerConfigs[trainerType];
 
     let doubleTrainer: boolean;

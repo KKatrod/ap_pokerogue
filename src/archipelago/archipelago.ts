@@ -5,6 +5,7 @@ import { Egg } from "#data/egg";
 import { getPokeballName } from "#data/pokeball";
 import { AbilityAttr } from "#enums/ability-attr";
 import { BiomeId } from "#enums/biome-id";
+import { BiomePoolTier } from "#enums/biome-pool-tier";
 import { DexAttr } from "#enums/dex-attr";
 import { EggSourceType } from "#enums/egg-source-types";
 import { EggTier } from "#enums/egg-type";
@@ -15,6 +16,8 @@ import { Passive } from "#enums/passive";
 import type { PokeballType } from "#enums/pokeball";
 import { SpeciesId } from "#enums/species-id";
 import { TrainerType } from "#enums/trainer-type";
+import { TrainerVariant } from "#enums/trainer-variant";
+import type { Trainer } from "#field/trainer";
 import { ConsumableModifier, type Modifier, PersistentModifier } from "#modifiers/modifier";
 import {
   AddPokeballModifierType,
@@ -29,13 +32,21 @@ import type { BiomeLinks } from "#types/biomes";
 import type { DexData } from "#types/dex-data";
 import type { StarterData } from "#types/save-data";
 import { getBiomeName, randSeedInt, randSeedItem } from "#utils/common";
+import { getEnumValues } from "#utils/enums";
 import { type ApSentEntry, getArchipelagoCheckBar } from "./ap-check-bar";
 import { ArchipelagoClient, ClientStatus, type ConnectedPacket, ItemFlags, type NetworkItem } from "./ap-client";
 import apData from "./ap-data.json";
 import { AP_FATE_SPRITE_DATA_URI, AP_FATE_SPRITE_FRAME, AP_FATE_SPRITE_KEY } from "./ap-fate-sprite";
 import { setApGenerations } from "./ap-generations";
 import { type ApSessionState, apHooks } from "./ap-hooks";
-import { AP_ITEM_ICON_DATA_URI, AP_ITEM_ICON_TEXTURE } from "./ap-icon";
+import {
+  AP_ITEM_ICON_DATA_URI,
+  AP_ITEM_ICON_TEXTURE,
+  AP_ZYGARDE_CELL_DATA_URI,
+  AP_ZYGARDE_CELL_TEXTURE,
+  AP_ZYGARDE_CORE_DATA_URI,
+  AP_ZYGARDE_CORE_TEXTURE,
+} from "./ap-icon";
 import {
   AP_KATROD_SPRITE_DATA_URI,
   AP_KATROD_SPRITE_FRAME,
@@ -44,6 +55,7 @@ import {
 } from "./ap-katrod-sprite";
 import { apText } from "./ap-messages";
 import { AP_OAK_SPRITE_DATA_URI, AP_OAK_SPRITE_FRAME, AP_OAK_SPRITE_KEY, AP_OAK_SPRITE_SOURCE } from "./ap-oak-sprite";
+import { AP_LEAGUES, AP_TRAINERS, getApTrainerName, LEAGUE_WAVES } from "./ap-trainers";
 import { BLITZ_GYM_WAVES } from "./blitz";
 
 export type { ApSessionState };
@@ -79,6 +91,8 @@ export enum ApItemCategory {
   STARTER_LIMIT = "starter_limit",
   /** With the Map, the biomes already visited are also offered when the biome changes */
   FLY_TICKET = "fly_ticket",
+  /** Zygarde Cores and Cells, gathered for the Zygarde hunt goal */
+  ZYGARDE = "zygarde",
 }
 
 /** Starter points of the team without any Starter Limit +1 (same as Classic) */
@@ -184,6 +198,7 @@ const SHOP_LOCATION_BASE = AP_BASE_ID + apData.shop_location_offset;
 const BIOME_LOCATION_BASE = AP_BASE_ID + apData.biome_location_offset;
 const BIOME_PASS_BASE = AP_BASE_ID + apData.biome_pass_offset;
 const DEX_LOCATION_BASE = AP_BASE_ID + apData.dex_location_offset;
+const TRAINER_LOCATION_BASE = AP_BASE_ID + apData.trainer_location_offset;
 
 /** Biomes always open with the `biome_passes` option: the Town (start and fallback) and the End (last floors) */
 const FREE_BIOMES = new Set<number>([BiomeId.TOWN, BiomeId.END]);
@@ -276,6 +291,11 @@ export function getDexLocationId(speciesId: SpeciesId): number {
   return DEX_LOCATION_BASE + speciesId;
 }
 
+/** Location id of the Trainersanity check of a trainer */
+export function getTrainerLocationId(trainerType: TrainerType): number {
+  return TRAINER_LOCATION_BASE + trainerType;
+}
+
 /** Dexsanity option: no Pokédex checks, one check per starter (any Pokémon of its line), or one per species */
 export enum ApDexsanityMode {
   OFF = 0,
@@ -287,6 +307,17 @@ export enum ApDexsanityMode {
 export enum ApGoal {
   ETERNATUS = 0,
   POKEDEX = 1,
+  TRAINER = 2,
+  ZYGARDE_HUNT = 3,
+  /** Every other goal at once */
+  INSANITY = 4,
+}
+
+/** Progress of a goal, or of a part of it (Zygarde Cores, then Cells) */
+export interface ApGoalProgress {
+  key: "eternatus" | "pokedex" | "trainer" | "core" | "cell";
+  done: number;
+  total: number;
 }
 
 /** Location id of the n-th (1-based) Archipelago shop item */
@@ -315,6 +346,10 @@ interface ApProfile {
   /** Locations checked locally, re-sent on every (re)connection */
   checkedLocations: number[];
   goalReached: boolean;
+  /** The goal was reached, but the player was not told yet */
+  goalUnannounced?: boolean;
+  /** The final boss was beaten at least once (one of the goals of `insanity`) */
+  finalBossDefeated?: boolean;
   /** Locations already revealed by a trainer hint */
   hintedLocations?: number[];
   /** Eggs of the Archipelago profile: they hatch during Archipelago runs */
@@ -419,7 +454,7 @@ function createShopItemType(locationId: number): ModifierType {
       public readonly locationId: number;
       public readonly isArchipelagoShopItem = true;
       /** Texture used instead of the "items" atlas (see ModifierOption) */
-      public readonly iconTexture = AP_ITEM_ICON_TEXTURE;
+      public readonly iconTexture: string;
       /** Colour of the item name in the shop, after the multiworld classification (see ModifierOption) */
       public textTint: number;
 
@@ -432,6 +467,7 @@ function createShopItemType(locationId: number): ModifierType {
           "se/item_fanfare",
         );
         this.locationId = locationId;
+        this.iconTexture = archipelago.getItemTexture(archipelago.getScoutedItem(locationId));
         const flags = archipelago.getScoutedItem(locationId)?.flags ?? 0;
         this.textTint = getClassificationTint(flags);
         this.setTier(
@@ -548,8 +584,14 @@ export function ensureOakSpriteTexture(): void {
 /** Registers the Archipelago item icon texture (once the game textures are available) */
 export function ensureArchipelagoIconTexture(): void {
   const textures = globalScene?.textures;
-  if (textures && !textures.exists(AP_ITEM_ICON_TEXTURE)) {
-    textures.addBase64(AP_ITEM_ICON_TEXTURE, AP_ITEM_ICON_DATA_URI);
+  for (const [key, uri] of [
+    [AP_ITEM_ICON_TEXTURE, AP_ITEM_ICON_DATA_URI],
+    [AP_ZYGARDE_CORE_TEXTURE, AP_ZYGARDE_CORE_DATA_URI],
+    [AP_ZYGARDE_CELL_TEXTURE, AP_ZYGARDE_CELL_DATA_URI],
+  ]) {
+    if (textures && !textures.exists(key)) {
+      textures.addBase64(key, uri);
+    }
   }
 }
 
@@ -566,9 +608,15 @@ export class ArchipelagoManager {
 
   private profile: ApProfile | null = null;
   private receivedItems: NetworkItem[] = [];
+  /** Connection whose slot data and profile are loaded */
+  private slotConnection: ConnectedPacket | null = null;
   private slotData: Record<string, any> = {};
   private readonly scoutedLocations = new Map<number, NetworkItem>();
   private runBonusDelivered = new Set<number>();
+  /** Trainersanity: league of the run (index in `AP_LEAGUES`), once its first battle was drawn */
+  private runLeague: number | null = null;
+  /** Trainers with a Trainersanity check, cached for the slot data they come from */
+  private trainersanityTrainers: { source: Record<string, any>; types: Set<TrainerType> } | null = null;
   private shopCache: { wave: number; options: ModifierTypeOption[] } | null = null;
   /** True while the Archipelago profile is swapped into the game data (Archipelago mode) */
   private active = false;
@@ -615,6 +663,10 @@ export class ArchipelagoManager {
     apHooks.getShopOptions = (wave, baseCost) => this.getShopOptions(wave, baseCost);
     apHooks.getStarterValueLimit = () => (this.active ? this.getStarterValueLimit() : null);
     apHooks.isBlitz = () => this.active && this.isBlitz();
+    apHooks.isEndless = () => this.active && this.isEndless();
+    apHooks.isExtraLeaderWave = wave => this.active && this.hasExtraLeader(wave);
+    apHooks.getUnbeatenTrainers = types => (this.active ? this.getUnbeatenTrainers(types) : []);
+    apHooks.getLeagueTrainer = wave => (this.active ? this.drawLeagueTrainer(wave) : null);
     apHooks.onPokemonObtained = (speciesId, newCatch) => this.onPokemonObtained(speciesId, newCatch);
     apHooks.getForcedMysteryEncounter = wave => {
       if (!this.active) {
@@ -689,6 +741,7 @@ export class ArchipelagoManager {
       }
       this.profile = this.loadProfile(seedName, slot);
       this.runBonusDelivered.clear();
+      this.runLeague = null;
     }
     this.slotData = connected.slot_data ?? {};
     setApGenerations(this.getGenerations());
@@ -701,10 +754,9 @@ export class ArchipelagoManager {
     const unsent = this.profile.checkedLocations.filter(l => !serverChecked.has(l));
     this.client.checkLocations(unsent);
     this.profile.checkedLocations = [...new Set([...this.profile.checkedLocations, ...connected.checked_locations])];
-    // Pokédex goal: all the Dexsanity checks were made (e.g. while offline)
-    if (this.getGoal() === ApGoal.POKEDEX && this.isDexsanityComplete()) {
-      this.profile.goalReached = true;
-    }
+    // The goal may have been completed while offline (checks made, or Zygarde Cells received)
+    this.slotConnection = connected;
+    this.checkGoal();
     this.client.setStatus(this.profile.goalReached ? ClientStatus.CLIENT_GOAL : ClientStatus.CLIENT_PLAYING);
 
     // Scout every shop location (so the shop can display what it sells) and every other missing location
@@ -798,6 +850,7 @@ export class ArchipelagoManager {
 
   startNewRun(): void {
     this.runBonusDelivered.clear();
+    this.runLeague = null;
     this.shopCache = null;
     this.waveBiome = null;
     this.pendingDeathLinks = [];
@@ -813,11 +866,13 @@ export class ArchipelagoManager {
       seedName: this.profile.seedName,
       slotName: this.profile.slotName,
       runBonusDelivered: [...this.runBonusDelivered],
+      league: this.runLeague ?? undefined,
     };
   }
 
   restoreSessionState(state: ApSessionState | undefined): void {
     this.runBonusDelivered = new Set(state?.runBonusDelivered ?? []);
+    this.runLeague = state?.league ?? null;
     this.shopCache = null;
   }
 
@@ -849,6 +904,10 @@ export class ArchipelagoManager {
       return;
     }
     this.applyReceivedUnlocks();
+    // Not for the items sent along with a new connection: the profile and options may still be those of another slot
+    if (this.slotConnection && this.slotConnection === this.client.connected) {
+      this.checkGoal();
+    }
   }
 
   /** Unlocks in the profile every starter received so far */
@@ -960,7 +1019,12 @@ export class ArchipelagoManager {
     return !!this.slotData.blitz;
   }
 
-  /** Last floor of the run: 200, or 100 with the Blitz option */
+  /** Whether the runs of the seed go on after the final boss (Endless game length), which comes back every 200 floors */
+  isEndless(): boolean {
+    return !!this.slotData.endless;
+  }
+
+  /** Floor of the final boss: 200, or 100 with the Blitz game length (the last floor of the run, unless it is endless) */
   getFinalWave(): number {
     return Number(this.slotData.final_wave ?? AP_FINAL_WAVE);
   }
@@ -972,6 +1036,9 @@ export class ArchipelagoManager {
 
   /** Whether the player may go from the given (just cleared) wave to the next one */
   canAdvanceFrom(wave: number): boolean {
+    if (this.isEndless() && wave >= this.getFinalWave()) {
+      return true;
+    }
     return wave + 1 <= this.getMaxWave() && !this.isEndPassMissingFor(wave + 1);
   }
 
@@ -1225,6 +1292,7 @@ export class ArchipelagoManager {
     }
     const messages: string[] = [];
     let starterLimitReceived = false;
+    let zygardeReceived = false;
     for (let i = this.profile.announced; i < this.receivedItems.length; i++) {
       const def = getApItemDef(this.receivedItems[i].item);
       if (def?.category === ApItemCategory.POKEMON) {
@@ -1235,11 +1303,20 @@ export class ArchipelagoManager {
         starterLimitReceived = true;
       } else if (def?.category === ApItemCategory.FLY_TICKET) {
         messages.push(apText("flyTicketReceived"));
+      } else if (def?.category === ApItemCategory.ZYGARDE) {
+        zygardeReceived = true;
       }
     }
     // A single message for all the Starter Limit +1 received since the last announcement
     if (starterLimitReceived) {
       messages.push(apText("starterLimitReceived", { points: this.getStarterValueLimit() }));
+    }
+    // Likewise for the Zygarde Cores and Cells
+    if (zygardeReceived && this.hasGoal(ApGoal.ZYGARDE_HUNT)) {
+      const [core, cell] = this.getZygardeProgress();
+      messages.push(
+        apText("zygardeReceived", { cores: core.done, coreGoal: core.total, cells: cell.done, cellGoal: cell.total }),
+      );
     }
     this.profile.announced = this.receivedItems.length;
     // A single message for all the passes received since the last announcement
@@ -1247,6 +1324,10 @@ export class ArchipelagoManager {
       messages.push(apText("floorPassReceived", { wave: this.getMaxWave() }));
     }
     this.profile.announcedPasses = this.getFloorPassCount();
+    if (this.profile.goalUnannounced) {
+      this.profile.goalUnannounced = false;
+      messages.push(apText("goalComplete"));
+    }
     this.saveProfile();
     return messages;
   }
@@ -1397,7 +1478,8 @@ export class ArchipelagoManager {
   }
 
   /**
-   * Checks locations and lists the items they sent in the side panel (floor, biome floor and Dexsanity checks)
+   * Checks locations and lists the items they sent in the side panel (floor, biome floor, Dexsanity
+   * and Trainersanity checks)
    * @returns the locations checked now
    */
   checkLocationsWithNotice(locationIds: number[]): number[] {
@@ -1411,13 +1493,20 @@ export class ArchipelagoManager {
         const scouted = this.scoutedLocations.get(l);
         const location = ownSlot === undefined ? "" : this.client.getLocationName(l, ownSlot);
         if (!scouted) {
-          return { item: apText("shopItemUnknown"), player: "", tint: getClassificationTint(0), location };
+          return {
+            item: apText("shopItemUnknown"),
+            player: "",
+            tint: getClassificationTint(0),
+            location,
+            texture: AP_ITEM_ICON_TEXTURE,
+          };
         }
         return {
           item: this.client.getItemName(scouted.item, scouted.player),
           player: scouted.player === ownSlot ? apText("checkSentOwn") : this.client.getPlayerName(scouted.player),
           tint: getClassificationTint(scouted.flags),
           location,
+          texture: this.getItemTexture(scouted),
         };
       });
       getArchipelagoCheckBar()?.showEntries(apText("checkSent"), entries);
@@ -1457,10 +1546,12 @@ export class ArchipelagoManager {
    *   phase sent it (e.g. after a Mystery Encounter)
    */
   onWaveCleared(wave: number, leaving = false): void {
-    if (wave >= 1 && wave < this.getFinalWave()) {
+    const finalWave = this.getFinalWave();
+    // An endless run has no more floor checks after the final boss, but still those of the biomes
+    if (wave >= 1 && (wave < finalWave || (this.isEndless() && wave % finalWave !== 0))) {
       const mode = this.getLocationMode();
       const locations: number[] = [];
-      if (mode !== ApLocationMode.BIOME_FLOORS) {
+      if (mode !== ApLocationMode.BIOME_FLOORS && wave < finalWave) {
         locations.push(getWaveLocationId(wave));
         // "Floor N Bonus": with the first check, or at the second reward phase in a Blitz run
         if (this.getFloorChecks() >= 2 && (leaving || !this.isBlitz())) {
@@ -1497,15 +1588,82 @@ export class ArchipelagoManager {
     this.shopCache = null;
   }
 
-  /** The final boss was beaten: the goal of the seed, unless it is the Pokédex goal */
+  /** The final boss was beaten: the goal of the seed, or one of them */
   onFinalBossDefeated(): void {
-    if (this.getGoal() === ApGoal.ETERNATUS) {
-      this.sendGoal();
+    if (this.profile) {
+      this.profile.finalBossDefeated = true;
+      this.saveProfile();
+      this.checkGoal();
     }
   }
 
   getGoal(): ApGoal {
     return Number(this.slotData.goal ?? ApGoal.ETERNATUS) as ApGoal;
+  }
+
+  /** Goals to complete: the one of the seed, or every other one with `insanity` */
+  private getGoals(): ApGoal[] {
+    const goal = this.getGoal();
+    return goal === ApGoal.INSANITY ? getEnumValues(ApGoal).filter(g => g !== ApGoal.INSANITY) : [goal];
+  }
+
+  hasGoal(goal: ApGoal): boolean {
+    return this.getGoals().includes(goal);
+  }
+
+  /** Zygarde Cores and Cells received, out of those needed (the extra Cells don't count) */
+  private getZygardeProgress(): [core: ApGoalProgress, cell: ApGoalProgress] {
+    const progress = (key: "core" | "cell", itemKey: string, option: string): ApGoalProgress => {
+      const total = Number(this.slotData[option] ?? 0);
+      const received = this.receivedItems.filter(i => getApItemDef(i.item)?.key === itemKey).length;
+      return { key, done: Math.min(received, total), total };
+    };
+    return [progress("core", "ZYGARDE_CORE", "core_goal"), progress("cell", "ZYGARDE_CELL", "cell_goal")];
+  }
+
+  /** Progress of each goal of the seed */
+  getGoalProgress(): ApGoalProgress[] {
+    const count = (key: ApGoalProgress["key"], locations: number[]): ApGoalProgress => ({
+      key,
+      done: locations.filter(id => this.isLocationChecked(id)).length,
+      total: locations.length,
+    });
+    const progress: Record<Exclude<ApGoal, ApGoal.INSANITY>, () => ApGoalProgress[]> = {
+      [ApGoal.ETERNATUS]: () => [{ key: "eternatus", done: this.profile?.finalBossDefeated ? 1 : 0, total: 1 }],
+      [ApGoal.POKEDEX]: () => [count("pokedex", [...this.getDexsanitySpecies()].map(getDexLocationId))],
+      [ApGoal.TRAINER]: () => [count("trainer", [...this.getTrainersanityTrainers()].map(getTrainerLocationId))],
+      [ApGoal.ZYGARDE_HUNT]: () => this.getZygardeProgress(),
+    };
+    return this.getGoals().flatMap(goal => progress[goal as keyof typeof progress]?.() ?? []);
+  }
+
+  /**
+   * Sends the goal of the seed once it is complete. The player is told in the next messages, except for Eternatus
+   * alone: the ending of the run is enough.
+   */
+  private checkGoal(): void {
+    if (!this.profile || this.profile.goalReached) {
+      return;
+    }
+    const goals = this.getGoalProgress();
+    if (goals.length > 0 && goals.every(({ done, total }) => total > 0 && done >= total)) {
+      this.profile.goalUnannounced = this.getGoal() !== ApGoal.ETERNATUS;
+      this.sendGoal();
+    }
+  }
+
+  /** Icon of an item of the multiworld */
+  getItemTexture(item: NetworkItem | undefined): string {
+    // The other games may use the same ids
+    if (item && this.client.getPlayerGame(item.player) === AP_GAME) {
+      switch (getApItemDef(item.item)?.key) {
+        case "ZYGARDE_CORE":
+          return AP_ZYGARDE_CORE_TEXTURE;
+        case "ZYGARDE_CELL":
+          return AP_ZYGARDE_CELL_TEXTURE;
+      }
+    }
+    return AP_ITEM_ICON_TEXTURE;
   }
 
   sendGoal(): void {
@@ -1582,11 +1740,10 @@ export class ArchipelagoManager {
     if (globalScene.currentBattle && globalScene.arena) {
       globalScene.updateBiomeWaveText();
     }
-    if (this.getGoal() === ApGoal.POKEDEX && !this.profile.goalReached && this.isDexsanityComplete()) {
-      this.sendGoal();
+    if (this.hasGoal(ApGoal.POKEDEX) && this.isDexsanityComplete()) {
       globalScene.phaseManager.queueMessage(apText("dexComplete"));
-      globalScene.phaseManager.queueMessage(apText("goalComplete"));
     }
+    this.checkGoal();
   }
 
   isDexsanityComplete(): boolean {
@@ -1618,6 +1775,109 @@ export class ArchipelagoManager {
       candidates = [...species].filter(id => this.isDexsanityMissing(id));
     }
     return candidates.length > 0 ? randSeedItem(candidates) : null;
+  }
+
+  /* ------------------------------------------------------------ Trainersanity */
+
+  /** Trainers with a Trainersanity check, from the slot data (none without the option) */
+  getTrainersanityTrainers(): Set<TrainerType> {
+    if (this.trainersanityTrainers?.source !== this.slotData) {
+      const ids = this.slotData.trainersanity_trainers;
+      const types = Array.isArray(ids) ? ids.map(Number).filter(id => AP_TRAINERS.has(id)) : [];
+      this.trainersanityTrainers = { source: this.slotData, types: new Set(types) };
+    }
+    return this.trainersanityTrainers.types;
+  }
+
+  /** The trainers whose check was not sent yet, among the given ones */
+  getUnbeatenTrainers(types: readonly TrainerType[]): TrainerType[] {
+    const list = this.getTrainersanityTrainers();
+    return types.filter(type => list.has(type) && !this.isLocationChecked(getTrainerLocationId(type)));
+  }
+
+  /** A trainer was beaten in an Archipelago run (both of them for Tate & Liza): sends the Trainersanity check */
+  onTrainerDefeated({ config, variant }: Trainer): void {
+    if (!(this.active && this.profile)) {
+      return;
+    }
+    const types = [config.trainerType];
+    if (variant === TrainerVariant.DOUBLE && config.trainerTypeDouble) {
+      types.push(config.trainerTypeDouble);
+    }
+    const unbeaten = this.getUnbeatenTrainers(types);
+    if (unbeaten.length > 0) {
+      this.checkLocationsWithNotice(unbeaten.map(getTrainerLocationId));
+      if (this.hasGoal(ApGoal.TRAINER) && this.getUnbeatenTrainers([...this.getTrainersanityTrainers()]).length === 0) {
+        globalScene.phaseManager.queueMessage(apText("trainersComplete"));
+      }
+      this.checkGoal();
+    }
+  }
+
+  /** The only generation of the seed (the Mono Generation challenge then only has the league of this generation) */
+  getSingleGeneration(): number | null {
+    const generations: unknown = this.slotData.generations;
+    return Array.isArray(generations) && generations.length === 1 ? Number(generations[0]) : null;
+  }
+
+  /**
+   * Trainersanity: the trainer of an Elite Four or Champion battle. The whole league of the run is the one of the same
+   * game, drawn at its first battle among those with a trainer left to beat (and kept in the session data, since each
+   * victory changes the trainers left).
+   * @param classicWave - Classic floor of the battle
+   * @returns `null` for the usual trainer: another battle, or nobody left to beat
+   */
+  private drawLeagueTrainer(classicWave: number): TrainerType | null {
+    const battle = LEAGUE_WAVES.indexOf(classicWave);
+    if (battle < 0) {
+      return null;
+    }
+    if (this.runLeague === null) {
+      const single = this.getSingleGeneration();
+      const open = AP_LEAGUES.map((_, i) => i).filter(
+        i => (single === null || i + 1 === single) && this.getUnbeatenTrainers(AP_LEAGUES[i].flat()).length > 0,
+      );
+      if (open.length === 0) {
+        return null;
+      }
+      this.runLeague = randSeedItem(open);
+    }
+    const trainers = AP_LEAGUES[this.runLeague][battle];
+    const unbeaten = this.getUnbeatenTrainers(trainers);
+    return randSeedItem(unbeaten.length > 0 ? unbeaten : trainers);
+  }
+
+  /** `more_champions` option: a Gym Leader in each block of 10 floors */
+  isMoreChampionsEnabled(): boolean {
+    return !!this.slotData.more_champions;
+  }
+
+  /**
+   * `more_champions`: floor kept for the extra Gym Leader, the 9th one of each block without a regular Gym Leader. No
+   * story battle, boss (10th floor) or Dexsanity encounter (1st floor) ever takes place there.
+   */
+  private isExtraLeaderFloor(wave: number): boolean {
+    const gameMode = globalScene.gameMode;
+    if (!this.isMoreChampionsEnabled() || wave % AP_GATE_INTERVAL !== 9 || gameMode.isFixedBattle(wave)) {
+      return false;
+    }
+    const first = wave - 8;
+    return !Array.from({ length: AP_GATE_INTERVAL }, (_, i) => first + i).some(w =>
+      gameMode.isGymWave(w, globalScene.offsetGym),
+    );
+  }
+
+  /**
+   * Whether the extra Gym Leader of the block is met: the biome has Gym Leaders, with one left to beat if they hold
+   * Trainersanity checks
+   */
+  private hasExtraLeader(wave: number): boolean {
+    if (!this.isExtraLeaderFloor(wave)) {
+      return false;
+    }
+    const leaders = allBiomes.get(globalScene.arena.biomeId)?.trainerPool[BiomePoolTier.BOSS] ?? [];
+    const withChecks = leaders.some(type => this.getTrainersanityTrainers().has(type));
+    return leaders.length > 0 && (!withChecks || this.getUnbeatenTrainers(leaders).length > 0);
   }
 
   /* ------------------------------------------------------------- Fate encounter */
@@ -1703,7 +1963,7 @@ export class ArchipelagoManager {
   }
 
   /** A floor drawn from the run seed in a range: never a floor multiple of 10, the first floor of a block, a story
-   * battle, a Gym Leader or the final floor */
+   * battle, a Gym Leader (even an extra one) or the final floor */
   private drawForcedWave([first, last]: [number, number], seedOffset: number): number | null {
     const gameMode = globalScene.gameMode;
     const candidates: number[] = [];
@@ -1712,6 +1972,7 @@ export class ArchipelagoManager {
         wave % 10 > 1
         && !gameMode.isFixedBattle(wave)
         && !gameMode.isGymWave(wave, globalScene.offsetGym)
+        && !this.isExtraLeaderFloor(wave)
         && !gameMode.isWaveFinal(wave)
       ) {
         candidates.push(wave);
@@ -1971,6 +2232,7 @@ export class ArchipelagoManager {
       floor: location.floor,
       zone: location.biomeId === undefined ? "" : getBiomeName(location.biomeId),
       pokemon: location.speciesId === undefined ? "" : speciesDataRegistry.getSpecies(location.speciesId).name,
+      trainer: location.trainerType === undefined ? "" : getApTrainerName(location.trainerType),
     });
   }
 
@@ -2001,14 +2263,19 @@ export class ArchipelagoManager {
 
   /** Where a location of this world is, for hints (`null`: not a location the game knows) */
   private describeLocation(locationId: number): {
-    key: "hintFloor" | "hintBiomeFloor" | "hintShop" | "hintDex";
+    key: "hintFloor" | "hintBiomeFloor" | "hintShop" | "hintDex" | "hintTrainer";
     floor: number;
     biomeId?: BiomeId;
     speciesId?: SpeciesId;
+    trainerType?: TrainerType;
   } | null {
     const dexSpecies = locationId - DEX_LOCATION_BASE;
     if (dexSpecies > 0 && dexSpecies in SpeciesId) {
       return { key: "hintDex", floor: 0, speciesId: dexSpecies as SpeciesId };
+    }
+    const trainerType = locationId - TRAINER_LOCATION_BASE;
+    if (AP_TRAINERS.has(trainerType)) {
+      return { key: "hintTrainer", floor: 0, trainerType };
     }
     const wave = locationId - WAVE_LOCATION_BASE;
     if (wave >= 1 && wave < this.getFinalWave()) {

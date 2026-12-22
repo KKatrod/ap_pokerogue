@@ -14,6 +14,7 @@
   "blitz_final_wave": 100,
   "blitz_shop_tier_waves": [1, 11, 26, 41, 56, 71, 86],
   "dex_location_offset": 10000,
+  "trainer_location_offset": 4000,
   "items": [
     {
       "offset": 1,
@@ -36,6 +37,20 @@
       "name": "Fly Ticket",
       "category": "fly_ticket",
       "classification": "useful"
+    },
+    {
+      "offset": 4,
+      "key": "ZYGARDE_CORE",
+      "name": "Zygarde Core",
+      "category": "zygarde",
+      "classification": "progression"
+    },
+    {
+      "offset": 5,
+      "key": "ZYGARDE_CELL",
+      "name": "Zygarde Cell",
+      "category": "zygarde",
+      "classification": "progression_skip_balancing"
     },
     {
       "offset": 100,

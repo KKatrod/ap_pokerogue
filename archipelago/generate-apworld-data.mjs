@@ -10,23 +10,27 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const apData = JSON.parse(readFileSync(join(root, "src/archipelago/ap-data.json"), "utf-8"));
 
 // --- SpeciesId enum (sequential values with explicit overrides) ---
-const speciesSrc = readFileSync(join(root, "src/enums/species-id.ts"), "utf-8");
-const enumBody = speciesSrc.slice(speciesSrc.indexOf("{") + 1, speciesSrc.lastIndexOf("}"));
-const speciesIds = {};
-let next = 0;
-for (const rawLine of enumBody.split(/\r?\n/)) {
-  const line = rawLine
-    .replace(/\/\*.*?\*\//g, "")
-    .replace(/\/\/.*$/, "")
-    .trim();
-  const match = /^([A-Z0-9_]+)\s*(?:=\s*(\d+))?\s*,?$/.exec(line);
-  if (!match) {
-    continue;
+function readEnum(path) {
+  const src = readFileSync(join(root, path), "utf-8");
+  const ids = {};
+  let next = 0;
+  for (const rawLine of src.slice(src.indexOf("{") + 1, src.lastIndexOf("}")).split(/\r?\n/)) {
+    const line = rawLine
+      .replace(/\/\*.*?\*\//g, "")
+      .replace(/\/\/.*$/, "")
+      .trim();
+    const match = /^([A-Z0-9_]+)\s*(?:=\s*(\d+))?\s*,?$/.exec(line);
+    if (!match) {
+      continue;
+    }
+    const value = match[2] === undefined ? next : Number.parseInt(match[2]);
+    ids[match[1]] = value;
+    next = value + 1;
   }
-  const value = match[2] === undefined ? next : Number.parseInt(match[2]);
-  speciesIds[match[1]] = value;
-  next = value + 1;
+  return ids;
 }
+const speciesIds = readEnum("src/enums/species-id.ts");
+const trainerIds = readEnum("src/enums/trainer-type.ts");
 
 // --- Starters: species data entries that define a `starterCost` (src/data/balance/species/generation-XX.ts) ---
 const speciesDir = join(root, "src/data/balance/species");
@@ -78,6 +82,9 @@ for (const match of biomeEnumSrc.matchAll(/^\s*([A-Z_]+):\s*(\d+),/gm)) {
 }
 const biomesDir = join(root, "src/data/balance/biomes");
 const biomes = [];
+// Trainersanity: biomes of each Gym Leader and regular trainer class
+const leaderBiomes = {};
+const classBiomes = {};
 for (const file of readdirSync(biomesDir)
   .filter(f => f.endsWith(".ts"))
   .sort()) {
@@ -90,8 +97,82 @@ for (const file of readdirSync(biomesDir)
   // Plain links are always offered, weighted links ([BiomeId.X, n]) with a 1/n chance: both are reachable
   const links = [...linksSrc.matchAll(/BiomeId\.([A-Z_]+)/g)].map(m => biomeIds[m[1]]);
   biomes.push({ id: biomeIds[key], name: toTitle(key), links });
+
+  const poolSrc = /const trainerPool:\s*TrainerPools\s*=\s*\{([\s\S]*?)\n\};/.exec(src)?.[1];
+  const trainerChance = /\btrainerChance:\s*(\d+)/.exec(src)?.[1];
+  if (poolSrc === undefined || trainerChance === undefined) {
+    throw new Error(`Could not parse the trainers of the biome file ${file}`);
+  }
+  const classes = new Set();
+  for (const [, tier, list] of poolSrc.matchAll(/\[BiomePoolTier\.([A-Z_]+)\]:\s*\[([\s\S]*?)\]/g)) {
+    for (const [, trainer] of list.matchAll(/TrainerType\.([A-Z0-9_]+)/g)) {
+      if (tier.startsWith("BOSS")) {
+        (leaderBiomes[trainer] ??= new Set()).add(biomeIds[key]);
+      } else {
+        classes.add(trainer);
+      }
+    }
+  }
+  // Without any class, a biome with trainers falls back on the Breeder (Arena.randomTrainerType)
+  if (classes.size === 0 && trainerChance !== "0") {
+    classes.add("BREEDER");
+  }
+  // The Town only has the Youngster of the first story battle, who is in its pool
+  if (trainerChance !== "0" || key === "TOWN") {
+    for (const trainer of classes) {
+      (classBiomes[trainer] ??= new Set()).add(biomeIds[key]);
+    }
+  }
 }
 biomes.sort((a, b) => a.id - b.id);
+
+// --- Trainersanity: the leagues (Elite Four 1 to 4 and Champion, by game) of the story battles. The five pools list
+// the games in the same order (an entry can hold several trainers): the game draws the same index in each of them.
+const battlesSrc = readFileSync(join(root, "src/data/trainers/fixed-battle-configs.ts"), "utf-8");
+const leaguePools = ["ELITE_FOUR_1", "ELITE_FOUR_2", "ELITE_FOUR_3", "ELITE_FOUR_4", "CHAMPION"].map(battle => {
+  const start = battlesSrc.indexOf(`[ClassicFixedBossWaves.${battle}]: new FixedBattleConfig()`);
+  const list = /getRandomTrainerFunc\(\[([\s\S]*?)\n\s*\]\)/.exec(battlesSrc.slice(start))?.[1];
+  if (start < 0 || !list) {
+    throw new Error(`Could not parse the trainers of the ${battle} battle`);
+  }
+  return [...list.matchAll(/\[([^\]]*)\]|TrainerType\.([A-Z0-9_]+)/g)].map(([, group, single]) =>
+    single ? [single] : [...group.matchAll(/TrainerType\.([A-Z0-9_]+)/g)].map(m => m[1]),
+  );
+});
+if (leaguePools.some(pool => pool.length !== leaguePools[0].length)) {
+  throw new Error("The Elite Four and Champion pools don't have the same number of games");
+}
+const leagues = leaguePools[0].map((_, i) => leaguePools.map(pool => pool[i]));
+
+const TRAINER_PREFIX = { leader: "Gym Leader", elite: "Elite Four", champion: "Champion", class: "Trainer" };
+const trainers = [];
+const addTrainer = (key, kind, inBiomes = []) => {
+  const id = trainerIds[key];
+  if (id === undefined) {
+    throw new Error(`Unknown trainer ${key}`);
+  }
+  if (trainers.some(t => t.id === id)) {
+    return; // Bruno is in two leagues
+  }
+  const name = toTitle(kind === "class" ? key : key.replace(/_(ELITE|CHAMPION)$/, "")).replace(/^Lt /, "Lt. ");
+  trainers.push({ id, name: `${TRAINER_PREFIX[kind]} - ${name}`, kind, biomes: [...inBiomes].sort((a, b) => a - b) });
+};
+Object.entries(leaderBiomes).forEach(([key, inBiomes]) => addTrainer(key, "leader", inBiomes));
+for (const league of leagues) {
+  league.forEach((keys, battle) => keys.forEach(key => addTrainer(key, battle === 4 ? "champion" : "elite")));
+}
+Object.entries(classBiomes).forEach(([key, inBiomes]) => addTrainer(key, "class", inBiomes));
+trainers.sort((a, b) => a.id - b.id);
+if (new Set(trainers.map(t => t.name)).size !== trainers.length) {
+  throw new Error("Two trainers have the same name");
+}
+const leagueIds = leagues.map(league => league.map(keys => keys.map(key => trainerIds[key])));
+// Same data for the game client (src/archipelago/ap-trainers.ts)
+writeFileSync(
+  join(root, "archipelago/trainer-data.json"),
+  `${JSON.stringify({ trainers, leagues: leagueIds }).replace(/\},\{/g, "},\n{")}\n`,
+  "utf-8",
+);
 
 // --- Dexsanity: every species, its starter, pre-evolution and wild biomes (archipelago/dex-data.json, exported from
 // the game by scripts/archipelago-dex-exporter) ---
@@ -112,6 +193,7 @@ py.push(`POKEMON_ITEM_OFFSET = ${apData.pokemon_item_offset}`);
 py.push(`BIOME_PASS_OFFSET = ${apData.biome_pass_offset}`);
 py.push(`WAVE_BONUS_LOCATION_OFFSET = ${apData.wave_bonus_location_offset}`);
 py.push(`DEX_LOCATION_OFFSET = ${apData.dex_location_offset}`);
+py.push(`TRAINER_LOCATION_OFFSET = ${apData.trainer_location_offset}`);
 py.push("# Waves at which the regular shop gets new items (each one unlocks a batch of Archipelago shop items)");
 py.push(`SHOP_TIER_WAVES = [${apData.shop_tier_waves.join(", ")}]`);
 py.push("# Blitz option: last floor and shop tiers (the regular shop follows the virtual floor, twice the real one)");
@@ -168,8 +250,25 @@ for (const d of dexData.species) {
 py.push("]");
 py.push("");
 
+py.push(
+  "# Trainersanity: (trainer type, name, kind (leader, elite, champion or class), ids of the biomes where it is met)",
+);
+py.push("TRAINERS = [");
+for (const t of trainers) {
+  py.push(`    (${t.id}, ${JSON.stringify(t.name)}, ${JSON.stringify(t.kind)}, [${t.biomes.join(", ")}]),`);
+}
+py.push("]");
+py.push("");
+py.push("# Leagues, by game: trainer types of the Elite Four 1 to 4 and Champion battles (one of each list is met)");
+py.push("LEAGUES = [");
+for (const league of leagueIds) {
+  py.push(`    [${league.map(ids => `[${ids.join(", ")}]`).join(", ")}],`);
+}
+py.push("]");
+py.push("");
+
 const out = join(root, "archipelago/apworld/pokerogue/data.py");
 writeFileSync(out, py.join("\n"), "utf-8");
 console.log(
-  `Wrote ${apData.items.length} items, ${pokemon.length} Pokemon, ${biomes.length} biomes and ${dexData.species.length} species to ${out}`,
+  `Wrote ${apData.items.length} items, ${pokemon.length} Pokemon, ${biomes.length} biomes, ${dexData.species.length} species and ${trainers.length} trainers to ${out}`,
 );

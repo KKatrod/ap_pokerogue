@@ -31,6 +31,8 @@ Onglets :
 | **Floors** | Une case par bloc de 10 étages (`Floors 1-10` … `Floors 191-199`) avec les checks `Floor N Cleared` (N = 1 à 199), et `Floor N Bonus` avec `floor_checks: 2`. En Blitz, les blocs au-delà de l'étage 99 et la case de l'étage 100 (boss final, sans check) sont masqués. |
 | **Biomes** | Un marqueur par biome avec ses checks `<Biome> - Floor 1` à `<Biome> - Floor 10` (`End` : étages 1 à 9 ; le 10ᵉ est le boss final, l'objectif). |
 | **Pokedex** | Avec la Dexsanity : une case par biome, avec les Pokémon de la liste qu'on peut y rencontrer, et une case *Anywhere* pour ceux qui n'apparaissent dans aucun biome (seul le premier étage de la Fin les propose). En mode `starters`, un starter est rangé dans chaque biome où apparaît un Pokémon de sa lignée ; en mode `all`, une espèce est rangée là où elle apparaît, et là où apparaissent ses pré-évolutions. Seuls les Pokémon de `dexsanity_species` (slot data) sont affichés ; un check fait coche le Pokémon dans toutes ses cases. Une case est en logique dès que son biome est atteignable (passes d'étage, et Biome Passes avec `biome_passes: true`), ou que la Fin l'est. |
+| **Trainers** | Avec la Trainersanity : une case par biome (Champions d'Arène et classes de dresseurs) et une par ligue (Conseil des 4 et Maître), avec les dresseurs de `trainersanity_trainers` (slot data). Même logique que l'apworld. |
+| **Zygarde** | Deux compteurs, Cœurs et Cellules, avec les objectifs `zygarde_hunt` et `insanity` ; ils s'arrêtent au nombre demandé (`core_goal`, `cell_goal`). |
 | **Shop** | Les checks `Shop Item N`, regroupés par tier de la boutique (Tier 1 : étages 1-20, Tier 2 : 21-50, 51-80, 81-110, 111-140, 141-170, Tier 7 : 171-199 ; en Blitz : 1, 11, 26, 41, 56, 71 et 86). |
 
 Les variantes viennent de `slot_data.location_mode`, appliqué à la connexion :
@@ -43,7 +45,7 @@ Les variantes viennent de `slot_data.location_mode`, appliqué à la connexion :
 
 Le panneau *Settings (from the server)* montre les valeurs lues dans `slot_data` : mode (FL, BI, F+B),
 `biome_passes` (BP, allumé avec `biome_passes: true`), `end_pass` (EP, allumé avec `biome_passes: end_only`), `blitz` (BZ, allumé en Blitz), `floor_checks` (FC, 1 ou 2),
-`shop_item_count` (SH), `shop_items_per_tier` (/T), `shop_items_per_visit` (/V) et `dexsanity` (DX, DX:S, DX:A). Une fois connecté, ces réglages
+`shop_item_count` (SH), `shop_items_per_tier` (/T), `shop_items_per_visit` (/V) `dexsanity` (DX, DX:S, DX:A), `trainersanity` (TR) et `more_champions` (+GL). Une fois connecté, ces réglages
 viennent du serveur et un clic dessus est annulé. Sans connexion, on peut les régler à la main (clic gauche /
 clic droit). Les valeurs par défaut sont celles de l'apworld (floors, pas de Biome Passes, pas de Blitz, 1 check
 par étage, 70, 10, 1).

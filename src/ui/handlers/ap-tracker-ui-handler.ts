@@ -1,27 +1,41 @@
 /**
  * In-game tracker of the Archipelago mode (opened from the menu): the checks of the seed by tab (floors, biomes,
- * shop, Pokédex), grouped (floor block, biome, shop tier), then the checks of a group; and the biome map. Playable
- * with the keyboard, a gamepad or the touch controls (directions, A, B).
+ * shop, Pokédex, trainers), grouped (floor block, biome, shop tier, league), then the checks of a group (icons for the Pokémon of a
+ * biome); and the biome map. Playable with the keyboard, a gamepad or the touch controls (directions, A, B).
  */
 import { apText } from "#app/archipelago/ap-messages";
-import { getTrackerTabs, type TrackerStatus, type TrackerTab } from "#app/archipelago/ap-tracker";
+import {
+  getDexEncounters,
+  getTrackerTabs,
+  type TrackerGroup,
+  type TrackerStatus,
+  type TrackerTab,
+} from "#app/archipelago/ap-tracker";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
+import { speciesDataRegistry } from "#app/global-species-data-registry";
+import { BiomePoolTier } from "#enums/biome-pool-tier";
 import { Button } from "#enums/buttons";
 import { TextStyle } from "#enums/text-style";
+import { TimeOfDay } from "#enums/time-of-day";
 import { ApBiomeMap } from "#ui/ap-biome-map";
+import { ApDexGrid } from "#ui/ap-dex-grid";
 import { addTextObject } from "#ui/text";
 import { UiHandler } from "#ui/ui-handler";
 import { addWindow } from "#ui/ui-theme";
 import { getBiomeName } from "#utils/common";
+import { toCamelCase } from "#utils/strings";
+import i18next from "i18next";
 import Phaser from "phaser";
 
 /** Rows shown at once */
 const ROWS = 8;
 const HEADER_HEIGHT = 36;
 const ROW_HEIGHT = 16;
-/** Description of the selected place of the biome map */
-const MAP_INFO_HEIGHT = 34;
+const LABEL_X = 16;
+const ICON_SIZE = 14;
+/** Description of the selected place of the biome map, or of the selected Pokémon */
+const INFO_HEIGHT = 34;
 
 /** Colour of each state (with the usual text shadow) */
 const STATUS_COLORS: Record<TrackerStatus, string> = {
@@ -42,6 +56,7 @@ interface TrackerRow {
   label: string;
   value: string;
   status: TrackerStatus;
+  texture?: string | undefined;
 }
 
 export class ApTrackerUiHandler extends UiHandler {
@@ -50,15 +65,18 @@ export class ApTrackerUiHandler extends UiHandler {
   private summaryText: Phaser.GameObjects.Text;
   private helpText: Phaser.GameObjects.Text;
   private readonly labels: Phaser.GameObjects.Text[] = [];
+  /** Icons of the rows that have one (Zygarde Cores and Cells) */
+  private readonly icons: Phaser.GameObjects.Image[] = [];
   private readonly values: Phaser.GameObjects.Text[] = [];
   private cursorObj: Phaser.GameObjects.Image;
   private arrowUp: Phaser.GameObjects.Sprite;
   private arrowDown: Phaser.GameObjects.Sprite;
   private header: Phaser.GameObjects.Container;
   private map: ApBiomeMap;
-  private mapInfo: Phaser.GameObjects.Container;
-  private mapNameText: Phaser.GameObjects.Text;
-  private mapLinksText: Phaser.GameObjects.Text;
+  private dexGrid: ApDexGrid;
+  private info: Phaser.GameObjects.Container;
+  private infoNameText: Phaser.GameObjects.Text;
+  private infoDetailText: Phaser.GameObjects.Text;
   /** Biome map: a place is selected (closer view) */
   private exploring = false;
 
@@ -88,22 +106,28 @@ export class ApTrackerUiHandler extends UiHandler {
     this.header = globalScene.add.container(0, 0, [headerBg, this.titleText, this.helpText, this.summaryText]);
     this.container.add([bodyBg, this.map, this.header]);
 
-    const infoBg = addWindow(0, 0, width - 2, MAP_INFO_HEIGHT).setOrigin(0);
-    this.mapNameText = addTextObject(8, 5, "", TextStyle.STATS_LABEL).setOrigin(0);
-    this.mapLinksText = addTextObject(8, 18, "", TextStyle.STATS_LABEL).setOrigin(0);
-    this.mapInfo = globalScene.add.container(0, height - MAP_INFO_HEIGHT - 2, [
+    const infoBg = addWindow(0, 0, width - 2, INFO_HEIGHT).setOrigin(0);
+    this.infoNameText = addTextObject(8, 5, "", TextStyle.STATS_LABEL).setOrigin(0);
+    this.infoDetailText = addTextObject(8, 18, "", TextStyle.STATS_LABEL).setOrigin(0);
+    this.info = globalScene.add.container(0, height - INFO_HEIGHT - 2, [
       infoBg,
-      this.mapNameText,
-      this.mapLinksText,
+      this.infoNameText,
+      this.infoDetailText,
     ]);
-    this.container.add(this.mapInfo);
+    this.container.add(this.info);
 
     for (let i = 0; i < ROWS; i++) {
       const y = HEADER_HEIGHT + 6 + i * ROW_HEIGHT;
-      this.labels.push(addTextObject(16, y, "", TextStyle.STATS_LABEL).setOrigin(0));
+      this.labels.push(addTextObject(LABEL_X, y, "", TextStyle.STATS_LABEL).setOrigin(0));
       this.values.push(addTextObject(width - 12, y, "", TextStyle.STATS_VALUE).setOrigin(1, 0));
+      this.icons.push(
+        globalScene.add
+          .image(LABEL_X, y - 1, "cursor")
+          .setOrigin(0)
+          .setVisible(false),
+      );
     }
-    this.container.add([...this.labels, ...this.values]);
+    this.container.add([...this.labels, ...this.values, ...this.icons]);
 
     this.cursorObj = globalScene.add.image(0, 0, "cursor").setOrigin(0);
     this.container.add(this.cursorObj);
@@ -111,7 +135,8 @@ export class ApTrackerUiHandler extends UiHandler {
     const isLegacyTheme = settings.isLegacyTheme;
     this.arrowUp = globalScene.add.sprite(width / 2, HEADER_HEIGHT + (isLegacyTheme ? 7 : 3), "prompt").setFlipY(true);
     this.arrowDown = globalScene.add.sprite(width / 2, height - (isLegacyTheme ? 9 : 5), "prompt");
-    this.container.add([this.arrowUp, this.arrowDown]);
+    this.dexGrid = new ApDexGrid(9, HEADER_HEIGHT + 5, STATUS_COLORS);
+    this.container.add([this.dexGrid, this.arrowUp, this.arrowDown]);
 
     ui.add(this.container);
     this.container.setVisible(false);
@@ -126,6 +151,9 @@ export class ApTrackerUiHandler extends UiHandler {
     this.cursor = 0;
     this.scroll = 0;
     this.exploring = false;
+    if (this.tabs.length > 0) {
+      this.moveToCurrentBiome();
+    }
 
     this.container.setActive(true).setVisible(true);
     this.arrowUp.setActive(true).play("prompt");
@@ -149,20 +177,31 @@ export class ApTrackerUiHandler extends UiHandler {
     }
     if (this.groupIndex === null) {
       return tab.groups.map(group => ({
-        label: group.label,
-        value: `${group.done}/${group.total}`,
+        label: this.isCurrentBiome(group) ? apText("trackerDexHere", { biome: group.label }) : group.label,
+        value:
+          (tab.key === "pokedex" || tab.key === "trainers") && group.done < group.total
+            ? apText("trackerDexLeft", { count: group.total - group.done, done: group.done, total: group.total })
+            : `${group.done}/${group.total}`,
         status: group.status,
+        texture: group.texture,
       }));
     }
     return tab.groups[this.groupIndex].checks.map(check => ({
       label: check.label,
-      value: apText(STATUS_TEXT_KEYS[check.status]),
+      value: apText(
+        check.trainerType !== undefined && check.status === "done"
+          ? "trackerTrainerBeaten"
+          : STATUS_TEXT_KEYS[check.status],
+      ),
       status: check.status,
     }));
   }
 
   private render(): void {
     const tab = this.tabs[this.tabIndex];
+    this.info.setVisible(false);
+    this.dexGrid.setVisible(false);
+    this.icons.forEach(icon => icon.setVisible(false));
     this.renderMap(tab?.key === "map");
     if (!tab) {
       this.titleText.setText(apText("trackerTitle"));
@@ -196,11 +235,28 @@ export class ApTrackerUiHandler extends UiHandler {
       .setText(apText(tab.key === "map" ? "trackerMapHelp" : "trackerHelp"))
       .setY(tab.key === "map" ? 20 : 6);
 
+    if (group && tab.key === "pokedex") {
+      this.helpText.setText(apText("trackerDexHelp"));
+      this.renderDex(group);
+      return;
+    }
+    this.placeArrowDown(false);
+    if (tab.key === "goals") {
+      this.summaryText.setText(apText("trackerGoalSummary", { done: tab.done, total: tab.total }));
+      this.helpText.setText(apText("trackerGoalHelp"));
+    }
+
     const rows = this.getRows();
     for (let i = 0; i < ROWS; i++) {
       const row = rows[this.scroll + i];
       const color = row ? STATUS_COLORS[row.status] : STATUS_COLORS.done;
-      this.labels[i].setText(row?.label ?? "").setColor(color);
+      this.labels[i]
+        .setText(row?.label ?? "")
+        .setColor(color)
+        .setX(LABEL_X + (row?.texture ? ICON_SIZE + 3 : 0));
+      if (row?.texture) {
+        this.icons[i].setTexture(row.texture).setDisplaySize(ICON_SIZE, ICON_SIZE).setVisible(true);
+      }
       this.values[i].setText(row?.value ?? "").setColor(color);
     }
     const visibleCursor = this.cursor - this.scroll;
@@ -209,9 +265,61 @@ export class ApTrackerUiHandler extends UiHandler {
     this.arrowDown.setVisible(this.scroll + ROWS < rows.length);
   }
 
+  /** The biome of the run, in the Pokédex and trainer tabs */
+  private isCurrentBiome(group: TrackerGroup): boolean {
+    return (
+      group.biome !== undefined
+      && !!(globalScene.gameMode?.isArchipelago && globalScene.currentBattle)
+      && globalScene.arena?.biomeId === group.biome
+    );
+  }
+
+  /** Under the rows, or above the description */
+  private placeArrowDown(withInfo: boolean): void {
+    const { height } = globalScene.scaledCanvas;
+    this.arrowDown.setY(height - (settings.isLegacyTheme ? 9 : 5) - (withInfo ? INFO_HEIGHT : 0));
+  }
+
+  /** Dexsanity: the Pokémon of a biome, and how to obtain the selected one there */
+  private renderDex(group: TrackerGroup): void {
+    this.labels.forEach(t => t.setText(""));
+    this.values.forEach(t => t.setText(""));
+    this.cursorObj.setVisible(false);
+    this.dexGrid.showChecks(group.checks, this.cursor);
+    const hidden = this.dexGrid.getHidden(group.checks.length, this.cursor);
+    this.placeArrowDown(true);
+    this.arrowUp.setVisible(hidden.above);
+    this.arrowDown.setVisible(hidden.below);
+
+    const check = group.checks[this.cursor];
+    const status = apText(check.status === "done" ? "trackerDexObtained" : STATUS_TEXT_KEYS[check.status]);
+    let detail = apText("trackerDexEnd");
+    if (group.biome !== undefined) {
+      const encounters = getDexEncounters(check.speciesId!, group.biome).map(({ speciesId, tier, times }) => {
+        const conditions = [
+          i18next.t(`biome:${toCamelCase(BiomePoolTier[tier])}`),
+          ...times.map(time => i18next.t(`biome:${toCamelCase(TimeOfDay[time])}`)),
+        ];
+        return `${speciesDataRegistry.getSpecies(speciesId).name} (${conditions.join(", ")})`;
+      });
+      detail = apText("trackerDexMet", { encounters: encounters.join(", ") });
+    }
+    this.showInfo(`${check.label} - ${status}`, check.status, detail);
+  }
+
+  /** Description at the bottom of the screen, shrunk to fit its width */
+  private showInfo(name: string, status: TrackerStatus, detail: string): void {
+    this.infoNameText.setText(name).setColor(STATUS_COLORS[status]);
+    this.infoDetailText.setText(detail);
+    for (const text of [this.infoNameText, this.infoDetailText]) {
+      text.setScale(1 / 6);
+      text.setScale(Math.min(1 / 6, ((globalScene.scaledCanvas.width - 18) / text.displayWidth) * text.scale));
+    }
+    this.info.setVisible(true);
+  }
+
   /** Biome map: the whole map, or the selected place with the biomes it leads to */
   private renderMap(shown: boolean): void {
-    this.mapInfo.setVisible(shown && this.exploring);
     this.header.setVisible(!(shown && this.exploring));
     if (!shown) {
       if (this.map.visible) {
@@ -227,7 +335,7 @@ export class ApTrackerUiHandler extends UiHandler {
       return;
     }
 
-    const place = this.map.showSelected(MAP_INFO_HEIGHT);
+    const place = this.map.showSelected(INFO_HEIGHT);
     const details = [
       getBiomeName(place.biome),
       place.total > 0 ? apText("trackerMapChecks", { done: place.done, total: place.total }) : "",
@@ -235,15 +343,14 @@ export class ApTrackerUiHandler extends UiHandler {
       place.visited ? "" : apText("trackerMapNew"),
       this.map.isCurrent(place.place) ? apText("trackerMapHere") : "",
     ];
-    this.mapNameText.setText(details.filter(d => d !== "").join(" - ")).setColor(STATUS_COLORS[place.status]);
     const biomes = place.links
       .map(link => getBiomeName(link.biome) + (link.weight > 1 ? ` (${Math.floor(100 / link.weight)} %)` : ""))
       .join(", ");
-    this.mapLinksText.setText(biomes ? apText("trackerMapLinks", { biomes }) : apText("trackerMapEnd"));
-    for (const text of [this.mapNameText, this.mapLinksText]) {
-      text.setScale(1 / 6);
-      text.setScale(Math.min(1 / 6, ((globalScene.scaledCanvas.width - 18) / text.displayWidth) * text.scale));
-    }
+    this.showInfo(
+      details.filter(d => d !== "").join(" - "),
+      place.status,
+      biomes ? apText("trackerMapLinks", { biomes }) : apText("trackerMapEnd"),
+    );
   }
 
   /** Inputs of the biome map; `null` for those of any tab */
@@ -272,15 +379,51 @@ export class ApTrackerUiHandler extends UiHandler {
     return false;
   }
 
+  /** Moves among the Pokémon of a biome; `null` for the other inputs and views */
+  private processDexInput(button: Button): boolean | null {
+    if (this.groupIndex === null) {
+      return null;
+    }
+    const count = this.tabs[this.tabIndex].groups[this.groupIndex].checks.length;
+    const move = (dx: number, dy: number) => {
+      const next = ApDexGrid.move(count, this.cursor, dx, dy);
+      this.cursor = next ?? this.cursor;
+      return next !== null;
+    };
+    switch (button) {
+      case Button.UP:
+        return move(0, -1);
+      case Button.DOWN:
+        return move(0, 1);
+      case Button.LEFT:
+        return move(-1, 0);
+      case Button.RIGHT:
+        return move(1, 0);
+    }
+    return null;
+  }
+
+  /** Inputs of the views with their own controls; `null` for those of any tab */
+  private processViewInput(button: Button): boolean | null {
+    switch (this.tabs[this.tabIndex]?.key) {
+      case "map":
+        return this.processMapInput(button);
+      case "pokedex":
+        return this.processDexInput(button);
+      default:
+        return null;
+    }
+  }
+
   processInput(button: Button): boolean {
     const ui = this.getUi();
-    const onMap = this.tabs[this.tabIndex]?.key === "map" ? this.processMapInput(button) : null;
-    if (onMap !== null) {
-      if (onMap) {
+    const handled = this.processViewInput(button);
+    if (handled !== null) {
+      if (handled) {
         this.render();
         ui.playSelect();
       }
-      return onMap;
+      return handled;
     }
     const rows = this.getRows();
     let success = false;
@@ -297,7 +440,8 @@ export class ApTrackerUiHandler extends UiHandler {
         success = true;
         break;
       case Button.ACTION:
-        if (this.groupIndex === null && rows.length > 0) {
+        // The goals have no details
+        if (this.groupIndex === null && rows.length > 0 && this.tabs[this.tabIndex].key !== "goals") {
           this.groupCursor = this.cursor;
           this.groupIndex = this.cursor;
           this.moveCursorTo(0);
@@ -318,6 +462,7 @@ export class ApTrackerUiHandler extends UiHandler {
           this.groupIndex = null;
           this.groupCursor = 0;
           this.moveCursorTo(0);
+          this.moveToCurrentBiome();
           success = true;
         }
         break;
@@ -328,6 +473,14 @@ export class ApTrackerUiHandler extends UiHandler {
       ui.playSelect();
     }
     return success;
+  }
+
+  /** Pokédex and trainer tabs: start on the biome of the run */
+  private moveToCurrentBiome(): void {
+    const index = this.tabs[this.tabIndex].groups.findIndex(group => this.isCurrentBiome(group));
+    if (index > 0) {
+      this.moveCursorTo(index);
+    }
   }
 
   /** Moves the cursor (and scrolls to keep it on screen); `false` outside of the rows */

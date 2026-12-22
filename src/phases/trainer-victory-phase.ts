@@ -20,6 +20,11 @@ export class TrainerVictoryPhase extends BattlePhase {
 
     audioManager.playBgm(globalScene.currentBattle.trainer?.config.victoryBgm);
 
+    // Archipelago: Trainersanity check
+    if (globalScene.gameMode.isArchipelago && globalScene.currentBattle.trainer) {
+      archipelago.onTrainerDefeated(globalScene.currentBattle.trainer);
+    }
+
     globalScene.phaseManager.unshiftNew("MoneyRewardPhase", globalScene.currentBattle.trainer?.config.moneyMultiplier!); // TODO: is this bang correct?
 
     const modifierRewardFuncs = globalScene.currentBattle.trainer?.config.modifierRewardFuncs!; // TODO: is this bang correct?

@@ -10,6 +10,7 @@
 import {
   ArchipelagoBattleEventPhase,
   ArchipelagoBonusRewardPhase,
+  ArchipelagoEndlessPhase,
   ArchipelagoGatePhase,
   ArchipelagoReceivePhase,
 } from "#app/archipelago/ap-phases";
@@ -133,6 +134,7 @@ import type { NonEmptyTuple } from "type-fest";
 const PHASES = Object.freeze({
   ArchipelagoBattleEventPhase,
   ArchipelagoBonusRewardPhase,
+  ArchipelagoEndlessPhase,
   ArchipelagoGatePhase,
   ArchipelagoReceivePhase,
   AddEnemyBuffModifierPhase,

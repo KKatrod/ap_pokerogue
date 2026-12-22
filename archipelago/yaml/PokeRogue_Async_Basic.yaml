@@ -9,7 +9,7 @@ requires:
 
 PokeRogue:
   # --- Réglages du modèle ---
-  blitz: false
+  game_length: normal
   location_mode: both
   biome_passes: false
   shop_item_count: 210
@@ -17,8 +17,14 @@ PokeRogue:
 
   # --- Valeurs par défaut ---
   goal: eternatus
+  core_goal: 5
+  cell_goal: 95
+  extra_cells: 5
   dexsanity: false
   dexsanity_exclude: []
+  trainersanity: false
+  trainer_pool: [champions]
+  more_champions: false
   floor_checks: 1
   shop_items_per_visit: 1
   shop_cost_percent: 100

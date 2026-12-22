@@ -55,7 +55,15 @@ export class VictoryPhase extends PokemonPhase {
       const gameMode = globalScene.gameMode;
       const currentWaveIndex = globalScene.currentBattle.waveIndex;
 
-      if (gameMode.isEndless || !gameMode.isWaveFinal(currentWaveIndex)) {
+      if (gameMode.isRunWonAt(currentWaveIndex)) {
+        globalScene.currentBattle.battleType = BattleType.CLEAR;
+        globalScene.score += gameMode.getClearScoreBonus();
+        globalScene.updateScoreText();
+        globalScene.phaseManager.pushNew("GameOverPhase", true);
+      } else {
+        if (gameMode.isArchipelagoEndless && gameMode.isWaveFinal(currentWaveIndex)) {
+          globalScene.phaseManager.pushNew("ArchipelagoEndlessPhase");
+        }
         globalScene.phaseManager.pushNew("EggLapsePhase");
         if (gameMode.isClassic) {
           // Should get Lock Capsule on 165 before shop phase so it can be used in the rewards shop
@@ -95,11 +103,6 @@ export class VictoryPhase extends PokemonPhase {
         }
 
         globalScene.phaseManager.pushNew("NewBattlePhase");
-      } else {
-        globalScene.currentBattle.battleType = BattleType.CLEAR;
-        globalScene.score += gameMode.getClearScoreBonus();
-        globalScene.updateScoreText();
-        globalScene.phaseManager.pushNew("GameOverPhase", true);
       }
     }
 

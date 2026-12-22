@@ -13,11 +13,16 @@ DEFAULT_SETTINGS = {
     blitz = false,
     floor_checks = 1,
     dexsanity = 0,       -- 0 false, 1 starters, 2 all
+    trainersanity = false,
+    more_champions = false,
 }
 
 -- Species ids with a Dexsanity check (dexsanity_species of slot_data); nil when not connected: every Pokemon of the
 -- mode is shown then
 DEX_LIST = nil
+
+-- Trainer types with a Trainersanity check (trainersanity_trainers of slot_data); nil when not connected: every one
+TRAINER_LIST = nil
 
 local function count(code)
     return Tracker:ProviderCountForCode(code)
@@ -51,6 +56,8 @@ function set_settings(settings)
     if dex then
         dex.CurrentStage = settings.dexsanity
     end
+    set_toggle("trainersanity", settings.trainersanity)
+    set_toggle("more_champions", settings.more_champions)
     set_count("shop_count", settings.shop_count)
     set_count("shop_per_tier", settings.shop_per_tier)
     set_count("shop_per_visit", settings.shop_per_visit)
@@ -241,6 +248,77 @@ end
 -- Also out of logic with the Fly Ticket
 function dex_box_reachable(biome_id)
     return dex_box_in_logic(biome_id) or (biome_id ~= "any" and fly_reachable(tonumber(biome_id)))
+end
+
+-- Trainersanity ---------------------------------------------------------------------------------------------
+
+function trainer_in_list(trainer_type)
+    return TRAINER_LIST == nil or TRAINER_LIST[tonumber(trainer_type)] == true
+end
+
+-- Same as get_leader_blocks() in the apworld: blocks (0-based) where a Gym Leader can be met, neither the first one
+-- (the Town) nor the last one (the End)
+local function is_leader_block(block)
+    if block < 1 or block > block_count() - 2 then
+        return false
+    end
+    if count("more_champions") > 0 then
+        return true
+    end
+    for wave = block * GATE_INTERVAL + 1, (block + 1) * GATE_INTERVAL do
+        if is_blitz() then
+            for _, gym_wave in ipairs(BLITZ_GYM_WAVES) do
+                if wave == gym_wave then
+                    return true
+                end
+            end
+        elseif wave % 30 == 0 or wave % 30 == 20 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Same as get_leader_biomes() in the apworld: the biome has to be reached exactly in one of those blocks, so every
+-- path is followed, one biome per block
+local function leader_reachable(target)
+    local passes_needed = biome_passes_enabled()
+    local current = { [TOWN_BIOME] = true }
+    for block = 0, math.min(count("pass"), block_count() - 2) do
+        if current[target] and is_leader_block(block) then
+            return true
+        end
+        local next_biomes = {}
+        for biome in pairs(current) do
+            for _, link in ipairs(BIOME_LINKS[biome] or {}) do
+                if link ~= END_BIOME and (not passes_needed or has_biome_pass(link)) then
+                    next_biomes[link] = true
+                end
+            end
+        end
+        current = next_biomes
+    end
+    return false
+end
+
+-- "leader_biome" or "class_biome": a Gym Leader or a trainer class of the biome can be met (rule of the apworld)
+function trainer_in_logic(arg)
+    local kind, biome_id = string.match(arg, "^(%a+)_(%d+)$")
+    biome_id = tonumber(biome_id)
+    if kind == "leader" then
+        return leader_reachable(biome_id)
+    end
+    return biome_id == TOWN_BIOME or biome_reachable_by_floors(biome_id)
+end
+
+-- Also out of logic with the Fly Ticket
+function trainer_reachable(arg)
+    return trainer_in_logic(arg) or fly_reachable(tonumber(string.match(arg, "_(%d+)$")))
+end
+
+-- The Elite Four and the Champion are on the block before the End
+function league_reachable()
+    return count("pass") >= block_count() - 2
 end
 
 -- Shop items ---------------------------------------------------------------------------------------------------

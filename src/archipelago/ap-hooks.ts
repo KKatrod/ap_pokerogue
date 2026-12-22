@@ -8,6 +8,8 @@ export interface ApSessionState {
   seedName: string;
   slotName: string;
   runBonusDelivered: number[];
+  /** League (Elite Four and Champion) of the run, once its first battle was drawn (Trainersanity) */
+  league?: number | undefined;
 }
 
 export interface ApHooks {
@@ -21,6 +23,14 @@ export interface ApHooks {
   getStarterValueLimit(): number | null;
   /** Whether the connected seed uses the Blitz option (100 floors, see `blitz.ts`) */
   isBlitz(): boolean;
+  /** Whether the runs of the connected seed go on after the final boss (Endless game length) */
+  isEndless(): boolean;
+  /** Whether an extra Gym Leader is met on this floor (`more_champions` option) */
+  isExtraLeaderWave(waveIndex: number): boolean;
+  /** Trainersanity: the trainers of the list whose check was not sent yet */
+  getUnbeatenTrainers(trainerTypes: readonly number[]): number[];
+  /** Trainersanity: trainer of an Elite Four or Champion battle (its Classic floor), or `null` for the usual one */
+  getLeagueTrainer(classicWave: number): number | null;
   /** A Pokémon was obtained in an Archipelago run (Dexsanity), `newCatch` unless it evolved or changed form */
   onPokemonObtained(speciesId: number, newCatch: boolean): void;
   /** Mystery encounter forced on this floor (the "See the Fate" encounter), or null */
@@ -38,6 +48,10 @@ export const apHooks: ApHooks = {
   getSoldLabel: () => null,
   getStarterValueLimit: () => null,
   isBlitz: () => false,
+  isEndless: () => false,
+  isExtraLeaderWave: () => false,
+  getUnbeatenTrainers: () => [],
+  getLeagueTrainer: () => null,
   onPokemonObtained: () => {},
   getForcedMysteryEncounter: () => null,
   getBiomeInfo: () => null,

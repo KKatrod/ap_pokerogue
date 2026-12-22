@@ -2,6 +2,7 @@ import { getNextPlace, MAP_BOX_HEIGHT, MAP_BOX_WIDTH, MAP_PATHS, MAP_PLACES } fr
 import {
   countDexLeftInBiome,
   getBiomeChoiceHints,
+  getDexEncounters,
   getTrackerMap,
   getTrackerTabs,
   type TrackerTab,
@@ -16,7 +17,9 @@ import {
 } from "#app/archipelago/archipelago";
 import { allBiomes } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
+import { BiomePoolTier } from "#enums/biome-pool-tier";
 import { SpeciesId } from "#enums/species-id";
+import { TimeOfDay } from "#enums/time-of-day";
 import { GameManager } from "#test/framework/game-manager";
 import { getBiomeName } from "#utils/common";
 import Phaser from "phaser";
@@ -177,6 +180,27 @@ describe("Archipelago - in-game tracker", () => {
     expect(checks.some(c => c.status === "done")).toBe(true);
     expect(checks.some(c => c.status !== "done")).toBe(true);
     expect(pokedex.groups.every(g => g.total > 0)).toBe(true);
+  });
+
+  it("lists the Pokémon of each biome not obtained yet first, with how to meet them", () => {
+    const species = [...allBiomes.get(BiomeId.PLAINS).pokemonPool[BiomePoolTier.COMMON][TimeOfDay.DAY]];
+    useSeed({ dexsanity: ApDexsanityMode.ALL, dexSpecies: species, checked: [getDexLocationId(species[0])] });
+    const plains = tab(getTrackerTabs(), "pokedex").groups.find(g => g.biome === BiomeId.PLAINS)!;
+    expect(plains.checks.map(c => c.speciesId).sort()).toEqual([...species].sort());
+    expect(plains.checks.map(c => c.status === "done")).toEqual(species.map((_, i) => i === species.length - 1));
+    // Every Pokémon listed in a biome is met there, itself or through its line
+    for (const mode of [ApDexsanityMode.ALL, ApDexsanityMode.STARTERS]) {
+      vi.restoreAllMocks();
+      useSeed({ dexsanity: mode, dexSpecies: [SpeciesId.BULBASAUR, SpeciesId.VENUSAUR, SpeciesId.CHARIZARD] });
+      for (const { biome, checks } of tab(getTrackerTabs(), "pokedex").groups) {
+        for (const { speciesId } of checks) {
+          expect(biome === undefined || getDexEncounters(speciesId!, biome).length > 0).toBe(true);
+        }
+      }
+    }
+    expect(getDexEncounters(species[0], BiomeId.PLAINS)).toContainEqual(
+      expect.objectContaining({ speciesId: species[0], tier: BiomePoolTier.COMMON }),
+    );
   });
 
   it("shows the biomes reached with the Fly Ticket out of logic (Map and 2 Floor Passes)", () => {

@@ -13,7 +13,7 @@ Une seconde option, indépendante de Blitz, permet d'avoir **1 ou 2 checks par �
 
 | Option | Valeurs | Défaut | Effet |
 |---|---|---|---|
-| `blitz` | true / false | false | Partie de 100 étages (détails ci-dessous). |
+| `game_length` | blitz / normal / endless | normal | `blitz` : partie de 100 étages (détails ci-dessous). Remplace l'option `blitz` (toujours acceptée) depuis l'apworld 0.21.0. |
 | `floor_checks` | 1 / 2 | 1 | Nombre de checks de fin d'étage : `Floor N Cleared`, plus `Floor N Bonus` avec 2. Sans effet sur les checks de biome. |
 
 Les deux options sont envoyées dans `slot_data`, avec les valeurs qui en découlent (section 6).

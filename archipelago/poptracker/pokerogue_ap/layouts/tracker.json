@@ -54,6 +54,13 @@
                 "type": "map",
                 "maps": ["pokedex"]
               }
+            },
+            {
+              "title": "Trainers",
+              "content": {
+                "type": "map",
+                "maps": ["trainers"]
+              }
             }
           ]
         }
@@ -72,7 +79,7 @@
           "type": "itemgrid",
           "item_margin": "4,4",
           "item_size": 48,
-          "rows": [["pass", "map", "fly_ticket", "end_pass"]]
+          "rows": [["pass", "map", "fly_ticket", "end_pass"], ["zygarde_core", "zygarde_cell"]]
         }
       },
       {
@@ -101,7 +108,8 @@
           "item_size": 48,
           "rows": [
             ["location_mode", "biome_passes", "end_pass_option", "blitz", "floor_checks"],
-            ["shop_count", "shop_per_tier", "shop_per_visit", "dexsanity"]
+            ["shop_count", "shop_per_tier", "shop_per_visit", "dexsanity"],
+            ["trainersanity", "more_champions"]
           ]
         }
       }

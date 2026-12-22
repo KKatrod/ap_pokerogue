@@ -2,17 +2,18 @@
 PokeRogue for Archipelago.
 
 Locations: clearing each floor (1-199) and/or each floor of each biome, buying the Archipelago items offered in
-the shops, and obtaining Pokemon (Dexsanity, optional).
+the shops, obtaining Pokemon (Dexsanity, optional) and beating trainers (Trainersanity, optional).
 Items: Progressive Floor Passes (needed to go past each floor multiple of 10), Biome Passes (optional),
-starter Pokemon unlocks, Starter Limit +1, consumables, held items, permanent bonus items, eggs, battle effects and
-traps. Goal: beat Eternatus on the last floor, or obtain every Pokemon of the Dexsanity list.
+Zygarde Cores and Cells (Zygarde hunt goal), starter Pokemon unlocks, Starter Limit +1, consumables, held items, permanent bonus items, eggs, battle effects and
+traps. Goal: beat Eternatus on the last floor, obtain every Pokemon of the Dexsanity list, beat every trainer of the
+Trainersanity list, gather the Zygarde Cores and Cells, or all of them.
 
 Item / location ids come from data.py, generated from the game sources
 (node archipelago/generate-apworld-data.mjs).
 """
 from collections import Counter, deque
 import logging
-from typing import Dict, List, Optional, Set
+from typing import Dict, FrozenSet, List, Optional, Set
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, Region
 from Options import OptionError
@@ -20,15 +21,18 @@ from worlds.AutoWorld import WebWorld, World
 
 from .data import (BASE_ID, BIOME_LOCATION_OFFSET, BIOME_PASS_OFFSET, BIOMES, BLITZ_FINAL_WAVE,
                    BLITZ_SHOP_TIER_WAVES, DEX_LOCATION_OFFSET, DEX_SPECIES, FINAL_WAVE, GAME_NAME, GATE_INTERVAL,
-                   ITEM_MAX, ITEMS, POKEMON, POKEMON_INFO, POKEMON_ITEM_OFFSET, SHOP_LOCATION_OFFSET, SHOP_TIER_WAVES,
-                   WAVE_BONUS_LOCATION_OFFSET, WAVE_LOCATION_OFFSET)
-from .options import BiomePasses, Dexsanity, Goal, LimitedSupport, LocationMode, PokemonPoolCosts, PokeRogueOptions
+                   ITEM_MAX, ITEMS, LEAGUES, POKEMON, POKEMON_INFO, POKEMON_ITEM_OFFSET, SHOP_LOCATION_OFFSET, SHOP_TIER_WAVES,
+                   TRAINER_LOCATION_OFFSET, TRAINERS, WAVE_BONUS_LOCATION_OFFSET, WAVE_LOCATION_OFFSET)
+from .options import (BiomePasses, Dexsanity, GameLength, Goal, LimitedSupport, LocationMode, PokemonPoolCosts,
+                      PokeRogueOptions)
 
 FLOOR_PASS = "Progressive Floor Pass"
 VICTORY = "Victory"
 MAP = "Map"
 STARTER_LIMIT = "Starter Limit +1"
 FLY_TICKET = "Fly Ticket"
+ZYGARDE_CORE = "Zygarde Core"
+ZYGARDE_CELL = "Zygarde Cell"
 
 TOWN_BIOME = 0
 END_BIOME = 50
@@ -55,6 +59,8 @@ HINT_TRAINER_KEYS = ([f"fixed_{wave}" for wave in (8, 25, 55, 66, 95, 114, 115, 
 BLITZ_FIXED_WAVES = {8: 4, 25: 13, 55: 28, 66: 34, 95: 48, 114: 57, 115: 58, 145: 68, 164: 74, 165: 75, 182: 82,
                      184: 84, 186: 86, 188: 88, 190: 90, 195: 95}
 BLITZ_GYM_WAVES = [10, 25, 40, 55, 70, 80]
+# A Gym Leader is met every 30 floors, from floor 20 or 30 depending on the run (Classic)
+CLASSIC_GYM_WAVES = [wave for wave in range(1, FINAL_WAVE) if wave % 30 in (0, 20)]
 
 
 def hint_trainer_wave(key: str, blitz: bool) -> int:
@@ -82,6 +88,7 @@ EGG_WEIGHTS = {
 
 CLASSIFICATIONS = {
     "progression": ItemClassification.progression,
+    "progression_skip_balancing": ItemClassification.progression_skip_balancing,
     "useful": ItemClassification.useful,
     "filler": ItemClassification.filler,
     "trap": ItemClassification.trap,
@@ -179,6 +186,14 @@ def dex_location_id(species_id: int) -> int:
     return BASE_ID + DEX_LOCATION_OFFSET + species_id
 
 
+# Trainersanity, by trainer type: (location name, kind (leader, elite, champion or class), biome ids)
+TRAINER_BY_ID: Dict[int, tuple] = {trainer_id: rest for trainer_id, *rest in TRAINERS}
+
+
+def trainer_location_id(trainer_id: int) -> int:
+    return BASE_ID + TRAINER_LOCATION_OFFSET + trainer_id
+
+
 def can_reach_biome(state: CollectionState, player: int, target: int, block_count: int = BLOCK_COUNT,
                     links: Optional[Dict[int, List[int]]] = None) -> bool:
     """
@@ -217,6 +232,8 @@ for _biome_id in sorted(BIOME_DEPTHS):
     for _floor in biome_floors(_biome_id):
         LOCATION_TABLE[biome_location_name(BIOME_NAMES[_biome_id], _floor)] = biome_location_id(_biome_id, _floor)
 LOCATION_TABLE.update({dex_location_name(species_id): dex_location_id(species_id) for species_id in DEX_BY_ID})
+LOCATION_TABLE.update({name: trainer_location_id(trainer_id)
+                       for trainer_id, (name, _kind, _biomes) in TRAINER_BY_ID.items()})
 
 
 def shop_item_wave(index: int, per_tier: int, tier_waves: List[int] = SHOP_TIER_WAVES) -> Optional[int]:
@@ -301,6 +318,7 @@ class PokeRogueWorld(World):
         "Held Items": {name for name, _id, cat, _cls in ITEMS if cat == "held"},
         "Bonus Items": {name for name, _id, cat, _cls in ITEMS if cat == "bonus"},
         "Eggs": {name for name, _id, cat, _cls in ITEMS if cat == "egg"},
+        "Zygarde": {ZYGARDE_CORE, ZYGARDE_CELL},
         "Biome Passes": set(BIOME_PASSES.values()) | {END_PASS},
         "Battle Effects": set(EFFECT_FILLERS),
         "Traps": set(TRAPS),
@@ -311,16 +329,36 @@ class PokeRogueWorld(World):
     biome_map: Dict[int, int]
     biome_links: Dict[int, List[int]]
     biome_depths: Dict[int, int]
+    leader_biomes_cache: Dict[tuple, FrozenSet[int]]
 
     def generate_early(self) -> None:
+        # Older YAML files: the blitz option, before game_length
+        if self.options.blitz.value and self.options.game_length.value == GameLength.option_normal:
+            self.options.game_length.value = GameLength.option_blitz
         self.shuffle_biomes()
-        if self.options.goal.value == Goal.option_pokedex:
-            if self.options.dexsanity.value == Dexsanity.option_false:
-                raise OptionError(f"{self.player_name}: the pokedex goal needs the dexsanity option")
+        self.leader_biomes_cache = {}
+        if self.options.trainersanity.value and not self.options.trainer_pool.value:
+            raise OptionError(f"{self.player_name}: trainersanity needs at least one entry in trainer_pool "
+                              f"(champions, elite4, trainer)")
+        goal = self.options.goal.current_key
+        if self.has_goal(Goal.option_pokedex) and self.options.dexsanity.value == Dexsanity.option_false:
+            raise OptionError(f"{self.player_name}: the {goal} goal needs the dexsanity option")
+        if self.has_goal(Goal.option_trainer) and not self.options.trainersanity.value:
+            raise OptionError(f"{self.player_name}: the {goal} goal needs the trainersanity option")
         # Picked before the regions: the starting Pokemon are left out of the Dexsanity list
         self.starting_pokemon = self.pick_starting_pokemon()
-        if self.options.goal.value == Goal.option_pokedex and not self.get_dex_species():
-            raise OptionError(f"{self.player_name}: the pokedex goal needs at least one Pokemon in the Dexsanity list")
+        if self.has_goal(Goal.option_pokedex) and not self.get_dex_species():
+            raise OptionError(f"{self.player_name}: the {goal} goal needs at least one Pokemon in the Dexsanity list")
+
+    def get_goals(self) -> List[int]:
+        """Goals to complete: the one of the options, or every other one with insanity"""
+        goal = self.options.goal.value
+        if goal != Goal.option_insanity:
+            return [goal]
+        return sorted(value for value in Goal.options.values() if value != Goal.option_insanity)
+
+    def has_goal(self, goal: int) -> bool:
+        return goal in self.get_goals()
 
     def shuffle_biomes(self) -> None:
         """
@@ -421,8 +459,73 @@ class PokeRogueWorld(World):
             current = DEX_BY_ID[current][5]
         return biomes
 
+    def get_trainers(self) -> List[int]:
+        """Trainer types with a Trainersanity check"""
+        if not self.options.trainersanity.value:
+            return []
+        pool = self.options.trainer_pool.value
+        kinds = set()
+        if "champions" in pool:
+            kinds.add("leader")
+        if "trainer" in pool:
+            kinds.add("class")
+        trainers = {trainer_id for trainer_id, (_name, kind, _biomes) in TRAINER_BY_ID.items() if kind in kinds}
+        if "elite4" in pool:
+            # The challenge with a single generation always has the league of this generation
+            generations = self.get_generations()
+            single = generations is not None and len(generations) == 1
+            for league in [LEAGUES[generations[0] - 1]] if single else LEAGUES:
+                trainers.update(trainer_id for battle in league for trainer_id in battle)
+        return sorted(trainers)
+
+    def get_leader_blocks(self) -> Set[int]:
+        """
+        Blocks (0-based) of a run where a Gym Leader can be met: those of the Gym Leader floors, or every one with
+        more_champions; neither the first one (the Town) nor the last one (the End), without Gym Leaders
+        """
+        last = self.get_block_count() - 2
+        if self.options.more_champions.value:
+            return set(range(1, last + 1))
+        waves = BLITZ_GYM_WAVES if self.is_blitz() else CLASSIC_GYM_WAVES
+        return {block for block in ((wave - 1) // GATE_INTERVAL for wave in waves) if 1 <= block <= last}
+
+    def get_leader_biomes(self, state: CollectionState) -> FrozenSet[int]:
+        """
+        Biomes where a Gym Leader can be met with the passes collected. The Gym Leaders only come in some blocks, so
+        the biome has to be reached exactly in one of them: every path of the biome map is followed, one biome per
+        block (a run can come back to a biome).
+        """
+        passes = min(state.count(FLOOR_PASS, self.player), self.get_block_count() - 2)
+        locked = frozenset(biome_id for biome_id, name in BIOME_PASSES.items()
+                           if self.uses_biome_passes() and not state.has(name, self.player))
+        key = (passes, locked)
+        if key not in self.leader_biomes_cache:
+            leader_blocks = self.get_leader_blocks()
+            found: Set[int] = set()
+            current = {TOWN_BIOME}
+            for block in range(passes + 1):
+                if block in leader_blocks:
+                    found |= current
+                current = {link for biome in current for link in self.biome_links.get(biome, [])
+                           if link != END_BIOME and link not in locked}
+            self.leader_biomes_cache[key] = frozenset(found)
+        return self.leader_biomes_cache[key]
+
+    def can_beat_trainer(self, state: CollectionState, trainer_id: int) -> bool:
+        """Whether a run can meet the trainer (over several runs if needed)"""
+        _name, kind, biomes = TRAINER_BY_ID[trainer_id]
+        if kind == "leader":
+            return not self.get_leader_biomes(state).isdisjoint(biomes)
+        if kind == "class":
+            return any(self.can_reach_biome_floors(state, biome_id) for biome_id in biomes)
+        # The league is on the block before the End
+        return state.has(FLOOR_PASS, self.player, self.get_block_count() - 2)
+
     def is_blitz(self) -> bool:
-        return bool(self.options.blitz.value)
+        return self.options.game_length.value == GameLength.option_blitz
+
+    def is_endless(self) -> bool:
+        return self.options.game_length.value == GameLength.option_endless
 
     def get_final_wave(self) -> int:
         return BLITZ_FINAL_WAVE if self.is_blitz() else FINAL_WAVE
@@ -455,9 +558,10 @@ class PokeRogueWorld(World):
             # Needed to reach the last floors
             classification = ItemClassification.progression
         elif name in BIOME_PASSES.values():
-            # Only needed to reach the biome floor checks and the Dexsanity checks
+            # Only needed to reach the biome floor, Dexsanity and Trainersanity checks
             classification = (ItemClassification.progression
                               if self.has_biome_locations() or self.options.dexsanity.value
+                              or self.options.trainersanity.value
                               else ItemClassification.useful)
         else:
             classification = ItemClassification.useful  # Pokemon unlocks
@@ -604,7 +708,11 @@ class PokeRogueWorld(World):
         start, and the items placed last can only go where the items already placed lead, so they land earlier in
         the multiworld. The passes of the near biomes are moved to the start of the pool (the nearest first) and
         those of the far biomes to its end (the farthest last).
+        Zygarde Cores and Cells: placed last (start of the pool). They open nothing, so they must not take the few
+        checks that the passes need.
         """
+        zygarde = {id(item) for item in progitempool
+                   if item.game == GAME_NAME and item.name in (ZYGARDE_CORE, ZYGARDE_CELL)}
         for world in multiworld.get_game_worlds(GAME_NAME):
             if not (world.uses_biome_passes() and world.options.biome_pass_priority.value
                     and world.has_biome_locations()):
@@ -622,6 +730,9 @@ class PokeRogueWorld(World):
             far = [item for item in passes if depths[BIOME_PASS_IDS[item.name]] > middle]
             progitempool[:0] = near
             progitempool += far
+        if zygarde:
+            # Stable sort: the order of the others is kept
+            progitempool.sort(key=lambda item: id(item) not in zygarde)
 
     def add_location(self, region: Region, name: str) -> Location:
         location = PokeRogueLocation(self.player, name, LOCATION_TABLE[name], region)
@@ -699,17 +810,31 @@ class PokeRogueWorld(World):
                                     or any(self.can_reach_biome_floors(state, b) for b in biomes))
             dex_locations.append(location)
 
-        if self.options.goal.value == Goal.option_pokedex:
-            victory = PokeRogueLocation(self.player, "Pokedex Complete", None, menu)
-            # The Dexsanity locations are all in the menu region: their own rules are enough
-            victory.access_rule = lambda state: all(location.access_rule(state) for location in dex_locations)
-            victory.place_locked_item(self.create_item(VICTORY))
-            menu.locations.append(victory)
-        else:
-            goal_region = blocks[-1]
-            victory = PokeRogueLocation(self.player, f"Floor {final_wave} Cleared", None, goal_region)
-            victory.place_locked_item(self.create_item(VICTORY))
-            goal_region.locations.append(victory)
+        # Trainersanity: beating each trainer of the list
+        trainer_locations: List[Location] = []
+        for trainer_id in self.get_trainers():
+            location = self.add_location(menu, TRAINER_BY_ID[trainer_id][0])
+            location.access_rule = lambda state, t=trainer_id: self.can_beat_trainer(state, t)
+            trainer_locations.append(location)
+
+        # What each goal needs (the Dexsanity and Trainersanity locations are all in the menu region: their own rules
+        # are enough). Every goal has to be here: insanity needs them all.
+        goal_rules = {
+            Goal.option_eternatus: self.can_reach_end,
+            Goal.option_pokedex: lambda state: all(location.access_rule(state) for location in dex_locations),
+            Goal.option_trainer: lambda state: all(location.access_rule(state) for location in trainer_locations),
+            Goal.option_zygarde_hunt: lambda state: (
+                state.has(ZYGARDE_CORE, self.player, self.options.core_goal.value)
+                and state.has(ZYGARDE_CELL, self.player, self.options.cell_goal.value)),
+        }
+        rules = [goal_rules[goal] for goal in self.get_goals()]
+        event_names = {Goal.option_eternatus: f"Floor {final_wave} Cleared", Goal.option_pokedex: "Pokedex Complete",
+                       Goal.option_trainer: "Every Trainer Beaten", Goal.option_zygarde_hunt: "Zygarde Complete",
+                       Goal.option_insanity: "Every Goal Complete"}
+        victory = PokeRogueLocation(self.player, event_names[self.options.goal.value], None, menu)
+        victory.access_rule = lambda state: all(rule(state) for rule in rules)
+        victory.place_locked_item(self.create_item(VICTORY))
+        menu.locations.append(victory)
 
     def create_items(self) -> None:
         location_count = len(self.multiworld.get_unfilled_locations(self.player))
@@ -723,6 +848,17 @@ class PokeRogueWorld(World):
             pool += [self.create_item(name) for name in BIOME_PASSES.values()]
         elif self.uses_end_pass():
             pool.append(self.create_item(END_PASS))
+
+        # Zygarde hunt: the Cores and the Cells, all of them needed or not
+        if self.has_goal(Goal.option_zygarde_hunt):
+            pool += [self.create_item(ZYGARDE_CORE) for _ in range(self.options.core_goal.value)]
+            pool += [self.create_item(ZYGARDE_CELL)
+                     for _ in range(self.options.cell_goal.value + self.options.extra_cells.value)]
+            if len(pool) > location_count:
+                raise OptionError(
+                    f"{self.player_name}: the Zygarde Cores and Cells and the passes ({len(pool)} items) don't fit in "
+                    f"the {location_count} checks of the seed. Lower cell_goal or extra_cells, or add checks "
+                    f"(location_mode, floor_checks, shop_item_count, dexsanity, trainersanity)")
 
         # Pokemon: a few to start with, some more shuffled in the multiworld (only usable ones with the challenges)
         starting = self.starting_pokemon
@@ -802,14 +938,20 @@ class PokeRogueWorld(World):
             # Biome Sanity: [place, biome] pairs (empty without it)
             "biome_map": [[place, biome] for place, biome in sorted(self.biome_map.items()) if place != biome],
             "blitz": self.is_blitz(),
+            "endless": self.is_endless(),
             "floor_checks": self.options.floor_checks.value,
             "final_wave": self.get_final_wave(),
             "shop_tier_waves": self.get_shop_tier_waves(),
             "starter_bonus_unlock": sorted(self.options.starter_bonus_unlock.value),
             "katrod_encounter": bool(self.options.katrod_encounter.value),
             "goal": self.options.goal.value,
+            "core_goal": self.options.core_goal.value if self.has_goal(Goal.option_zygarde_hunt) else 0,
+            "cell_goal": self.options.cell_goal.value if self.has_goal(Goal.option_zygarde_hunt) else 0,
             "dexsanity": self.options.dexsanity.value,
             "dexsanity_species": self.get_dex_species(),
+            # Trainersanity: trainer types with a check (empty without it)
+            "trainersanity_trainers": self.get_trainers(),
+            "more_champions": bool(self.options.more_champions.value),
             "starting_pokemon": sorted(POKEMON_SPECIES_ID[name] for name in self.starting_pokemon),
             "trainer_hint_locations": self.get_trainer_hint_locations(),
             **self.get_fate_data(),
@@ -916,9 +1058,10 @@ class PokeRogueWorld(World):
             if location.address is None or item is None or item.code is None:
                 continue
             other = item.player != self.player
-            if item.advancement:
+            # One Zygarde Cell among a hundred is not worth a hint of progression item
+            if item.advancement and not (item.game == GAME_NAME and item.name == ZYGARDE_CELL):
                 groups[0 if other else 1].append(location)
-            elif item.useful:
+            elif item.useful or item.advancement:
                 groups[2 if other else 3].append(location)
             else:
                 groups[4].append(location)

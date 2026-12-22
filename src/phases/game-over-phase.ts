@@ -52,7 +52,7 @@ export class GameOverPhase extends BattlePhase {
     globalScene.phaseManager.hideAbilityBar();
 
     // Failsafe if players somehow skip floor 200 in classic mode
-    if (globalScene.gameMode.isClassic && globalScene.currentBattle.waveIndex > 200) {
+    if (globalScene.gameMode.isPastFinalWave(globalScene.currentBattle.waveIndex)) {
       this.isVictory = true;
     }
 

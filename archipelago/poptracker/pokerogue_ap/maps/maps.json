@@ -28,5 +28,11 @@
     "location_size": 48,
     "location_border_thickness": 4,
     "img": "images/maps/pokedex.png"
+  },
+  {
+    "name": "trainers",
+    "location_size": 48,
+    "location_border_thickness": 4,
+    "img": "images/maps/trainers.png"
   }
 ]

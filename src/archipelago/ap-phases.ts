@@ -1,5 +1,6 @@
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
+import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { getPokemonNameWithAffix } from "#app/messages";
 import { Phase } from "#app/phase";
 import { TerrainType } from "#data/terrain";
@@ -13,6 +14,7 @@ import { BATTLE_STATS, EFFECTIVE_STATS, Stat } from "#enums/stat";
 import { StatusEffect } from "#enums/status-effect";
 import { TextStyle } from "#enums/text-style";
 import { UiMode } from "#enums/ui-mode";
+import { Unlockables } from "#enums/unlockables";
 import { WeatherType } from "#enums/weather-type";
 import type { Pokemon } from "#field/pokemon";
 import {
@@ -783,5 +785,30 @@ export class ArchipelagoBonusRewardPhase extends Phase {
     super.start();
     archipelago.onBonusRewardPhase(globalScene.currentBattle.waveIndex);
     this.end();
+  }
+}
+
+/**
+ * Archipelago Endless game length: queued once the final boss is beaten (or caught). Sends the goal, then the run goes
+ * on from the Town.
+ */
+export class ArchipelagoEndlessPhase extends Phase {
+  public readonly phaseName = "ArchipelagoEndlessPhase";
+
+  start(): void {
+    super.start();
+    archipelago.onFinalBossDefeated();
+    // Items unlocked by a Classic victory (same conditions as the end of a run, which never comes here)
+    const { unlocks } = globalScene.gameData;
+    if (!unlocks[Unlockables.MINI_BLACK_HOLE]) {
+      globalScene.phaseManager.unshiftNew("UnlockPhase", Unlockables.MINI_BLACK_HOLE);
+    }
+    if (
+      !unlocks[Unlockables.EVIOLITE]
+      && globalScene.getPlayerParty().some(p => speciesDataRegistry.hasEvolutions(p.getSpeciesForm(true).speciesId))
+    ) {
+      globalScene.phaseManager.unshiftNew("UnlockPhase", Unlockables.EVIOLITE);
+    }
+    globalScene.ui.showText(apText("endlessContinues"), null, () => this.end(), null, true);
   }
 }

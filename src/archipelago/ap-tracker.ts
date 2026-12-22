@@ -1,6 +1,7 @@
 /**
  * In-game tracker of the Archipelago mode (same rules as the PopTracker pack, `archipelago/poptracker`, and the
- * apworld): the checks of the seed grouped by floor block, biome, shop tier and Dexsanity biome, with their state.
+ * apworld): the checks of the seed grouped by floor block, biome, shop tier, Dexsanity biome, and biome or league of
+ * the trainers (Trainersanity), with their state.
  * - `done`: every check of the group was sent;
  * - `available`: some checks can be done now (in logic);
  * - `reachable`: some checks can be done, but out of logic (biome floors without the Map, the next biome is random);
@@ -9,11 +10,17 @@
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { allBiomes } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
+import type { BiomePoolTier } from "#enums/biome-pool-tier";
+import type { SpeciesId } from "#enums/species-id";
+import { TimeOfDay } from "#enums/time-of-day";
+import type { TrainerType } from "#enums/trainer-type";
 import { getBiomeName } from "#utils/common";
 import dexData from "../../archipelago/dex-data.json";
 import { MAP_PLACES } from "./ap-biome-map";
 import { apHooks } from "./ap-hooks";
+import { AP_ZYGARDE_CELL_TEXTURE, AP_ZYGARDE_CORE_TEXTURE } from "./ap-icon";
 import { apText } from "./ap-messages";
+import { AP_LEAGUES, AP_TRAINERS, type ApTrainer, getApTrainerName } from "./ap-trainers";
 import {
   ApDexsanityMode,
   ApLocationMode,
@@ -21,9 +28,11 @@ import {
   getBiomeLocationId,
   getDexLocationId,
   getShopLocationId,
+  getTrainerLocationId,
   getWaveBonusLocationId,
   getWaveLocationId,
 } from "./archipelago";
+import { BLITZ_GYM_WAVES } from "./blitz";
 
 const GATE_INTERVAL = 10;
 /** Blocks of a Classic run, used for the biome depths (the apworld uses the same depths with Blitz) */
@@ -36,31 +45,43 @@ export interface TrackerCheck {
   status: TrackerStatus;
   /** Floor of a biome (and not a Pokémon) */
   floor?: boolean;
+  /** Dexsanity: the Pokémon to obtain */
+  speciesId?: SpeciesId;
+  /** Trainersanity: the trainer to beat */
+  trainerType?: TrainerType;
 }
 
 export interface TrackerGroup {
   label: string;
+  /** Dexsanity and Trainersanity: the biome of the group */
+  biome?: BiomeId;
   checks: TrackerCheck[];
   /** State of the group: the best state of the checks left (done when none is left) */
   status: TrackerStatus;
   done: number;
   total: number;
+  /** Icon shown before the label */
+  texture?: string | undefined;
 }
 
 export interface TrackerTab {
-  key: "floors" | "biomes" | "map" | "shop" | "pokedex";
+  key: "floors" | "biomes" | "map" | "shop" | "pokedex" | "trainers" | "goals";
   label: string;
   groups: TrackerGroup[];
-  /** Checks of the tab (a Pokémon met in several biomes counts once) */
+  /** Checks of the tab (a Pokémon or a trainer met in several biomes counts once) */
   done: number;
   total: number;
   available: number;
 }
 
-/** A tab with its summary; checks with the same label are the same check (Pokémon listed in several biomes) */
+/** Checks with the same key are the same check, listed in several groups (Pokémon and trainers of several biomes) */
+const checkKey = (check: TrackerCheck): string =>
+  check.trainerType === undefined ? check.label : `trainer ${check.trainerType}`;
+
+/** A tab with its summary */
 function makeTab(key: TrackerTab["key"], label: string, groups: TrackerGroup[], unique = false): TrackerTab {
   const all = groups.flatMap(g => g.checks);
-  const checks = unique ? [...new Map(all.map(c => [c.label, c])).values()] : all;
+  const checks = unique ? [...new Map(all.map(c => [checkKey(c), c])).values()] : all;
   return {
     key,
     label,
@@ -176,6 +197,54 @@ class Reach {
       frontier = next;
     }
     return seen.has(target);
+  }
+
+  /** Blocks (0-based) of a run where a Gym Leader can be met (same as `get_leader_blocks` in the apworld) */
+  private isLeaderBlock(block: number): boolean {
+    if (block < 1 || block > this.blockCount - 2) {
+      return false;
+    }
+    if (archipelago.isMoreChampionsEnabled()) {
+      return true;
+    }
+    const waves = Array.from({ length: GATE_INTERVAL }, (_, i) => block * GATE_INTERVAL + i + 1);
+    return waves.some(w => (archipelago.isBlitz() ? BLITZ_GYM_WAVES.includes(w) : w % 30 === 20 || w % 30 === 0));
+  }
+
+  private leaderBiomes: Set<BiomeId> | null = null;
+
+  /**
+   * Biomes where a Gym Leader can be met (same as `get_leader_biomes` in the apworld): the Gym Leaders only come in
+   * some blocks, so every path of the biome map is followed, one biome per block
+   */
+  private getLeaderBiomes(): Set<BiomeId> {
+    if (!this.leaderBiomes) {
+      this.leaderBiomes = new Set();
+      let current = new Set<BiomeId>([BiomeId.TOWN]);
+      for (let block = 0; block <= Math.min(this.passes, this.blockCount - 2); block++) {
+        if (this.isLeaderBlock(block)) {
+          current.forEach(biome => this.leaderBiomes!.add(biome));
+        }
+        const links = [...current].flatMap(biome => getBiomeLinks().get(biome) ?? []);
+        current = new Set(
+          links.filter(link => link !== BiomeId.END && (!this.biomePasses || archipelago.hasBiomePass(link))),
+        );
+      }
+    }
+    return this.leaderBiomes;
+  }
+
+  /** State of a trainer not beaten yet, in one of its biomes (`null`: a member of a league) */
+  trainerStatus(trainer: ApTrainer, biome: BiomeId | null): TrackerStatus {
+    if (biome === null) {
+      // The league is on the block before the End
+      return this.passes >= this.blockCount - 2 ? "available" : "locked";
+    }
+    const inLogic = trainer.kind === "leader" ? this.getLeaderBiomes().has(biome) : this.biomeReachable(biome);
+    if (inLogic) {
+      return "available";
+    }
+    return this.flyReachable(biome) ? "reachable" : "locked";
   }
 
   /** The biome can come up in a run (Floor Passes, and Biome Passes with `biome_passes: true`) */
@@ -319,28 +388,27 @@ function getDexEntries(): Map<number, DexEntry> {
   return dexById;
 }
 
+/** The Pokémon which give the species: its whole line with `starters`, itself and its pre-evolutions with `all` */
+function getDexLine(speciesId: number, mode: ApDexsanityMode): Set<number> {
+  const entries = getDexEntries();
+  if (mode === ApDexsanityMode.STARTERS) {
+    return new Set([...entries.values()].filter(entry => entry.starter === speciesId).map(entry => entry.id));
+  }
+  const line = new Set<number>();
+  let current: number | null = speciesId;
+  while (current != null && entries.has(current)) {
+    line.add(current);
+    current = entries.get(current)!.prevolution;
+  }
+  return line;
+}
+
 /**
  * Biomes where obtaining the species can be done (same as `get_dex_biomes` in the apworld): where a Pokémon of its
  * line is met with `starters`, where it or one of its pre-evolutions is met with `all`
  */
 function getDexBiomes(speciesId: number, mode: ApDexsanityMode): Set<number> {
-  const entries = getDexEntries();
-  const biomes = new Set<number>();
-  if (mode === ApDexsanityMode.STARTERS) {
-    for (const entry of entries.values()) {
-      if (entry.starter === speciesId) {
-        entry.biomes.forEach(b => biomes.add(b));
-      }
-    }
-    return biomes;
-  }
-  let current: number | null = speciesId;
-  while (current != null && entries.has(current)) {
-    const entry: DexEntry = entries.get(current)!;
-    entry.biomes.forEach(b => biomes.add(b));
-    current = entry.prevolution;
-  }
-  return biomes;
+  return new Set([...getDexLine(speciesId, mode)].flatMap(id => getDexEntries().get(id)!.biomes));
 }
 
 /**
@@ -372,11 +440,60 @@ function getPokedexTab(reach: Reach): TrackerTab {
   const depthOf = (biome: number) => depths.get(biome as BiomeId) ?? 99;
   const groups = [...byBiome]
     .sort(([a], [b]) => depthOf(a) - depthOf(b) || a - b)
-    .map(([biome, checks]) => makeGroup(getBiomeName(biome as BiomeId), checks));
+    .map(
+      ([biome, checks]): TrackerGroup => ({
+        ...makeGroup(getBiomeName(biome as BiomeId), missingFirst(checks)),
+        biome: biome as BiomeId,
+      }),
+    );
   if (anywhere.length > 0) {
-    groups.push(makeGroup(apText("trackerAnywhere"), anywhere));
+    groups.push(makeGroup(apText("trackerAnywhere"), missingFirst(anywhere)));
   }
   return makeTab("pokedex", apText("trackerTabPokedex"), groups, true);
+}
+
+/** The Pokémon not obtained yet, then the others, both in the order of the Pokédex */
+function missingFirst(checks: TrackerCheck[]): TrackerCheck[] {
+  return checks.sort(
+    (a, b) => Number(a.status === "done") - Number(b.status === "done") || (a.speciesId ?? 0) - (b.speciesId ?? 0),
+  );
+}
+
+/** A wild Pokémon of a biome which gives a Dexsanity Pokémon */
+export interface TrackerEncounter {
+  speciesId: SpeciesId;
+  tier: BiomePoolTier;
+  /** Times of day when it is met, empty for all */
+  times: TimeOfDay[];
+}
+
+/**
+ * Dexsanity: how a Pokémon of the list is obtained in a biome, most common first: itself, or another Pokémon of its
+ * line (any with `starters`, a pre-evolution to evolve with `all`)
+ */
+export function getDexEncounters(speciesId: SpeciesId, biome: BiomeId): TrackerEncounter[] {
+  const line = getDexLine(speciesId, archipelago.getDexsanityMode());
+  const encounters = new Map<string, TrackerEncounter>();
+  for (const [tierKey, byTime] of Object.entries(allBiomes.get(biome)?.pokemonPool ?? {})) {
+    const tier = Number(tierKey) as BiomePoolTier;
+    for (const [timeKey, pool] of Object.entries(byTime as Record<string, readonly SpeciesId[]>)) {
+      for (const id of new Set(pool)) {
+        if (!line.has(id)) {
+          continue;
+        }
+        const key = `${tier}-${id}`;
+        const encounter = encounters.get(key) ?? { speciesId: id, tier, times: [] };
+        encounter.times.push(Number(timeKey) as TimeOfDay);
+        encounters.set(key, encounter);
+      }
+    }
+  }
+  return [...encounters.values()]
+    .map(e => ({
+      ...e,
+      times: e.times.includes(TimeOfDay.ALL) || e.times.length === 4 ? [] : e.times.sort((a, b) => a - b),
+    }))
+    .sort((a, b) => a.tier - b.tier || a.speciesId - b.speciesId);
 }
 
 const dexStatus = (done: boolean, reachable: boolean, byFly = false): TrackerStatus => {
@@ -399,19 +516,83 @@ function groupDexChecks(reach: Reach): { byBiome: Map<number, TrackerCheck[]>; a
     const biomes = getDexBiomes(speciesId, mode);
     const done = archipelago.isLocationChecked(getDexLocationId(speciesId));
     if (biomes.size === 0) {
-      anywhere.push({ label, status: dexStatus(done, reach.endReachable) });
+      anywhere.push({ label, speciesId, status: dexStatus(done, reach.endReachable) });
     }
     for (const biome of biomes) {
       const reachable = reach.endReachable || reach.biomeReachable(biome as BiomeId);
       const checks = byBiome.get(biome) ?? [];
-      checks.push({ label, status: dexStatus(done, reachable, reach.flyReachable(biome as BiomeId)) });
+      checks.push({ label, speciesId, status: dexStatus(done, reachable, reach.flyReachable(biome as BiomeId)) });
       byBiome.set(biome, checks);
     }
   }
   return { byBiome, anywhere };
 }
 
-/** The tabs of the seed (floors and / or biomes depending on `location_mode`, shop, Dexsanity) */
+/* --------------------------------------------------------------------------------------------- Trainersanity */
+
+const TRAINER_LABEL_KEYS = {
+  leader: "trackerTrainerLeader",
+  elite: "trackerTrainerElite",
+  champion: "trackerTrainerChampion",
+} as const;
+
+function getTrainerCheck(reach: Reach, trainer: ApTrainer, biome: BiomeId | null): TrackerCheck {
+  const name = getApTrainerName(trainer.type);
+  return {
+    label: trainer.kind === "class" ? name : apText(TRAINER_LABEL_KEYS[trainer.kind], { name }),
+    trainerType: trainer.type,
+    status: checkStatus(getTrainerLocationId(trainer.type), reach.trainerStatus(trainer, biome)),
+  };
+}
+
+/** The trainers not beaten yet first, and the Gym Leaders before the trainer classes */
+const sortTrainers = (checks: TrackerCheck[]): TrackerCheck[] =>
+  checks.sort(
+    (a, b) =>
+      Number(a.status === "done") - Number(b.status === "done")
+      || Number(AP_TRAINERS.get(a.trainerType!)!.kind === "class")
+        - Number(AP_TRAINERS.get(b.trainerType!)!.kind === "class")
+      || a.trainerType! - b.trainerType!,
+  );
+
+/** The Gym Leaders and trainer classes of the Trainersanity list, by biome */
+function groupTrainerChecks(reach: Reach): Map<number, TrackerCheck[]> {
+  const byBiome = new Map<number, TrackerCheck[]>();
+  for (const type of archipelago.getTrainersanityTrainers()) {
+    const trainer = AP_TRAINERS.get(type)!;
+    for (const biome of trainer.biomes) {
+      byBiome.set(biome, [...(byBiome.get(biome) ?? []), getTrainerCheck(reach, trainer, biome)]);
+    }
+  }
+  return byBiome;
+}
+
+/** Trainersanity: one group per biome (Gym Leaders and trainer classes), then one per league, in their battle order */
+function getTrainerTab(reach: Reach): TrackerTab {
+  const depths = getBiomeDepths();
+  const depthOf = (biome: number) => depths.get(biome as BiomeId) ?? 99;
+  const groups = [...groupTrainerChecks(reach)]
+    .sort(([a], [b]) => depthOf(a) - depthOf(b) || a - b)
+    .map(
+      ([biome, checks]): TrackerGroup => ({
+        ...makeGroup(getBiomeName(biome as BiomeId), sortTrainers(checks)),
+        biome: biome as BiomeId,
+      }),
+    );
+  const list = archipelago.getTrainersanityTrainers();
+  const generation = archipelago.getSingleGeneration();
+  const regions = apText("trackerLeagueRegions").split(",");
+  AP_LEAGUES.forEach((league, i) => {
+    const members = league.flat().filter(type => list.has(type));
+    if (members.length > 0 && (generation === null || generation === i + 1)) {
+      const checks = members.map(type => getTrainerCheck(reach, AP_TRAINERS.get(type)!, null));
+      groups.push(makeGroup(apText("trackerLeague", { index: i + 1, region: regions[i] }), checks));
+    }
+  });
+  return makeTab("trainers", apText("trackerTabTrainers"), groups, true);
+}
+
+/** The tabs of the seed (floors and / or biomes depending on `location_mode`, shop, Dexsanity, Trainersanity) */
 export function getTrackerTabs(): TrackerTab[] {
   if (!archipelago.isActive) {
     return [];
@@ -432,7 +613,38 @@ export function getTrackerTabs(): TrackerTab[] {
   if (archipelago.getDexsanityMode() !== ApDexsanityMode.OFF) {
     tabs.push(getPokedexTab(reach));
   }
+  if (archipelago.getTrainersanityTrainers().size > 0) {
+    tabs.push(getTrainerTab(reach));
+  }
+  tabs.push(getGoalTab());
   return tabs.filter(tab => tab.key === "map" || tab.groups.length > 0);
+}
+
+const GOAL_TEXT_KEYS = {
+  eternatus: "trackerGoalEternatus",
+  pokedex: "trackerGoalPokedex",
+  trainer: "trackerGoalTrainer",
+  core: "trackerGoalCore",
+  cell: "trackerGoalCell",
+} as const;
+
+/** What the goal of the seed needs: one line per goal, without checks */
+function getGoalTab(): TrackerTab {
+  const groups = archipelago.getGoalProgress().map(
+    ({ key, done, total }): TrackerGroup => ({
+      label: apText(GOAL_TEXT_KEYS[key]),
+      checks: [],
+      status: done >= total ? "done" : "available",
+      done,
+      total,
+      texture: { core: AP_ZYGARDE_CORE_TEXTURE, cell: AP_ZYGARDE_CELL_TEXTURE }[key as string],
+    }),
+  );
+  return {
+    ...makeTab("goals", apText("trackerTabGoals"), groups),
+    done: groups.filter(g => g.status === "done").length,
+    total: groups.length,
+  };
 }
 
 /** Biome map (see `getTrackerMap`): its summary is the one of all the checks found in the biomes */
@@ -451,7 +663,7 @@ function getMapTab(reach: Reach): TrackerTab {
 
 /**
  * State of a biome offered as the next destination:
- * - `done`: all its checks (biome floors, Dexsanity Pokémon met there) were sent;
+ * - `done`: all its checks (biome floors, Dexsanity Pokémon and Trainersanity trainers met there) were sent;
  * - `new`: the player never went there;
  * - `visited`: already visited, with checks left (or a seed without checks in the biomes).
  */
@@ -486,13 +698,16 @@ function isBiomeKnown(biome: BiomeId): boolean {
   );
 }
 
-/** All the checks of each biome: its floors and the Dexsanity Pokémon met there */
+/** All the checks of each biome: its floors, and the Dexsanity Pokémon and Trainersanity trainers met there */
 function getBiomeChecks(reach: Reach): Map<number, TrackerCheck[]> {
   const checks = new Map<number, TrackerCheck[]>();
   if (archipelago.getDexsanityMode() !== ApDexsanityMode.OFF) {
     for (const [biome, dexChecks] of groupDexChecks(reach).byBiome) {
       checks.set(biome, [...dexChecks]);
     }
+  }
+  for (const [biome, trainerChecks] of groupTrainerChecks(reach)) {
+    checks.set(biome, [...(checks.get(biome) ?? []), ...trainerChecks]);
   }
   if (archipelago.getLocationMode() !== ApLocationMode.FLOORS) {
     for (const biome of [...getBiomeDepths().keys(), BiomeId.END]) {

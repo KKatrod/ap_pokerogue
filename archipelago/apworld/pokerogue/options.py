@@ -1,17 +1,51 @@
 from dataclasses import dataclass
 
-from Options import Choice, DeathLink, DefaultOnToggle, OptionSet, PerGameCommonOptions, Range, Toggle
+from Options import (Choice, DeathLink, DefaultOnToggle, OptionSet, PerGameCommonOptions, Range, Toggle,
+                     Visibility)
 
 from .data import DEX_SPECIES, POKEMON
 
 
 class Goal(Choice):
     """eternatus: beat Eternatus on the last floor (200, or 100 with Blitz).
-    pokedex: obtain every Pokemon of the Dexsanity list (needs dexsanity)."""
+    pokedex: obtain every Pokemon of the Dexsanity list (needs dexsanity).
+    trainer: beat every trainer of the Trainersanity list (needs trainersanity).
+    zygarde_hunt: receive the Zygarde Cores and Zygarde Cells scattered in the multiworld (see core_goal, cell_goal
+    and extra_cells).
+    insanity: every other goal at once (needs dexsanity and trainersanity)."""
     display_name = "Goal"
     option_eternatus = 0
     option_pokedex = 1
+    option_trainer = 2
+    option_zygarde_hunt = 3
+    # Every other option: a new goal is part of it without any change here
+    option_insanity = 4
     default = 0
+
+
+class CoreGoal(Range):
+    """Zygarde Cores to receive, with the zygarde_hunt and insanity goals. The item pool holds exactly this number."""
+    display_name = "Core Goal"
+    range_start = 1
+    range_end = 10
+    default = 5
+
+
+class CellGoal(Range):
+    """Zygarde Cells to receive, with the zygarde_hunt and insanity goals."""
+    display_name = "Cell Goal"
+    range_start = 1
+    range_end = 255
+    default = 95
+
+
+class ExtraCells(Range):
+    """Zygarde Cells added to the item pool on top of cell_goal, with the zygarde_hunt and insanity goals: the hunt can
+    be completed without finding every Cell."""
+    display_name = "Extra Cells"
+    range_start = 0
+    range_end = 257
+    default = 5
 
 
 class LocationMode(Choice):
@@ -47,6 +81,32 @@ class DexsanityExclude(OptionSet):
     "Legendaries" removes every legendary, sub-legendary and mythical Pokemon."""
     display_name = "Dexsanity Exclude"
     valid_keys = sorted({name for _id, name, *_rest in DEX_SPECIES} | {"Legendaries"})
+
+
+class Trainersanity(Toggle):
+    """Beating each trainer of the trainer_pool list for the first time is a check.
+    The game sends the trainers not beaten yet first: the Gym Leaders and trainer classes of the current biome, and a
+    league (Elite Four and Champion of the same game) with someone left to beat."""
+    display_name = "Trainersanity"
+
+
+class TrainerPool(OptionSet):
+    """Trainers with a check, with trainersanity (any combination of):
+    champions: the 74 Gym Leaders, each one met in a single biome (6 Gym Leaders per run, see more_champions).
+    elite4: the 58 Elite Four members and Champions of the 10 leagues (only one league with a single generation). A run
+    meets one league, on its last floors before the End: 16 runs at least to beat them all.
+    trainer: the 49 regular trainer classes, met at random in their biomes. Long and tedious!"""
+    display_name = "Trainer Pool"
+    valid_keys = ["champions", "elite4", "trainer"]
+    default = frozenset({"champions"})
+
+
+class MoreChampions(Toggle):
+    """A Gym Leader in each block of 10 floors (so in each biome visited) instead of one block out of three, up to 18
+    per run (8 with blitz). The extra ones come on the 9th floor of the block, in place of a regular battle: no story
+    battle, boss or usual Gym Leader is replaced. With trainersanity and the champions, a biome whose Gym Leaders were
+    all beaten has no extra one. Harder runs, but works without trainersanity too."""
+    display_name = "More Champions"
 
 
 class ShopItemCount(Range):
@@ -195,12 +255,26 @@ class BiomePassPriority(DefaultOnToggle):
     display_name = "Biome Pass Priority"
 
 
+class GameLength(Choice):
+    """Length of a run.
+    blitz: the run ends on floor 100 (End biome on floors 91-100, Eternatus on floor 100). Difficulty, story battles,
+    Gym Leaders and shop tiers are compressed to fit, every battle gives two reward phases (the Archipelago shop items
+    are renewed between them) and the money gained is doubled. 9 Floor Passes instead of 19.
+    normal: the run ends on floor 200, with Eternatus.
+    endless: same as normal up to Eternatus on floor 200 (which still completes the eternatus goal), then the run goes
+    on from the Town until the team is beaten, to look for more Pokemon with Dexsanity. The End and Eternatus come back
+    every 200 floors. The checks and the logic are those of normal: nothing is required past floor 200."""
+    display_name = "Game Length"
+    option_blitz = 0
+    option_normal = 1
+    option_endless = 2
+    default = 1
+
+
 class Blitz(Toggle):
-    """Shorter seeds: the run ends on floor 100 instead of 200 (End biome on floors 91-100, Eternatus on floor 100).
-    Difficulty, story battles, Gym Leaders and shop tiers are compressed to fit, every battle gives two reward
-    phases (the Archipelago shop items are renewed between them) and the money gained is doubled.
-    9 Floor Passes instead of 19."""
+    """Replaced by game_length: true is the same as game_length: blitz (kept for the older YAML files)."""
     display_name = "Blitz"
+    visibility = Visibility.none
 
 
 class FloorChecks(Range):
@@ -375,9 +449,16 @@ class TrainerHints(DefaultOnToggle):
 @dataclass
 class PokeRogueOptions(PerGameCommonOptions):
     goal: Goal
+    core_goal: CoreGoal
+    cell_goal: CellGoal
+    extra_cells: ExtraCells
     location_mode: LocationMode
     dexsanity: Dexsanity
     dexsanity_exclude: DexsanityExclude
+    trainersanity: Trainersanity
+    trainer_pool: TrainerPool
+    more_champions: MoreChampions
+    game_length: GameLength
     blitz: Blitz
     floor_checks: FloorChecks
     shop_item_count: ShopItemCount

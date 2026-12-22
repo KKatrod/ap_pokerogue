@@ -87,6 +87,25 @@ export class GameMode implements GameModeConfig {
   }
 
   /**
+   * Archipelago run of a seed with the Endless game length: a Classic run that goes on after the final boss, which
+   * comes back every 200 floors. Not the Endless mode of the original game ({@linkcode isEndless}): the trainers and
+   * the biomes of 10 floors are kept.
+   */
+  get isArchipelagoEndless(): boolean {
+    return this.isArchipelago && apHooks.isEndless();
+  }
+
+  /** Whether the run is won once this floor is cleared */
+  isRunWonAt(waveIndex: number): boolean {
+    return !this.isEndless && !this.isArchipelagoEndless && this.isWaveFinal(waveIndex);
+  }
+
+  /** Failsafe of a Classic run: whether the floor is past the end of the run */
+  isPastFinalWave(waveIndex: number): boolean {
+    return this.isClassic && !this.isArchipelagoEndless && waveIndex > 200;
+  }
+
+  /**
    * Floor used for the difficulty, the shop tiers and the Gym Leaders: twice the real floor in a Blitz run,
    * the real floor otherwise
    */
@@ -113,6 +132,11 @@ export class GameMode implements GameModeConfig {
       return BLITZ_GYM_WAVES.includes(waveIndex);
     }
     return waveIndex % 30 === (offsetGym ? 0 : 20);
+  }
+
+  /** Whether an extra Gym Leader is fought on this floor (Archipelago `more_champions` option) */
+  isExtraLeaderWave(waveIndex: number): boolean {
+    return this.isArchipelago && apHooks.isExtraLeaderWave(waveIndex);
   }
 
   /**
@@ -262,7 +286,7 @@ export class GameMode implements GameModeConfig {
       }
       return waveIndex % 10 === 5 || (!(waveIndex % 10) && waveIndex > 10 && !this.isWaveFinal(waveIndex));
     }
-    if (this.isGymWave(waveIndex, offsetGym) && !this.isWaveFinal(waveIndex)) {
+    if ((this.isGymWave(waveIndex, offsetGym) && !this.isWaveFinal(waveIndex)) || this.isExtraLeaderWave(waveIndex)) {
       return true;
     }
     if (waveIndex % 10 !== 1 && waveIndex % 10) {
@@ -307,7 +331,7 @@ export class GameMode implements GameModeConfig {
         return waveIndex > 10 && waveIndex < 50 && !(waveIndex % 10);
       default:
         return (
-          this.isGymWave(waveIndex, offsetGym)
+          (this.isGymWave(waveIndex, offsetGym) || this.isExtraLeaderWave(waveIndex))
           && (biomeType !== BiomeId.END || this.isClassic || this.isWaveFinal(waveIndex))
         );
     }
@@ -345,6 +369,9 @@ export class GameMode implements GameModeConfig {
     switch (modeId) {
       case GameModes.CLASSIC:
       case GameModes.CHALLENGE:
+        if (modeId === this.modeId && this.isArchipelagoEndless) {
+          return waveIndex > 0 && waveIndex % 200 === 0;
+        }
         return waveIndex === (this.isBlitz && modeId === this.modeId ? BLITZ_FINAL_WAVE : 200);
       case GameModes.ENDLESS:
       case GameModes.SPLICED_ENDLESS:

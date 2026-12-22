@@ -58,6 +58,10 @@ local function apply_settings()
         for _, species_id in ipairs(SLOT_DATA.dexsanity_species or {}) do
             DEX_LIST[tonumber(species_id)] = true
         end
+        TRAINER_LIST = {}
+        for _, trainer_type in ipairs(SLOT_DATA.trainersanity_trainers or {}) do
+            TRAINER_LIST[tonumber(trainer_type)] = true
+        end
         set_settings({
             location_mode = slot_number(SLOT_DATA, "location_mode", DEFAULT_SETTINGS.location_mode),
             shop_count = slot_number(SLOT_DATA, "shop_item_count", DEFAULT_SETTINGS.shop_count),
@@ -68,7 +72,18 @@ local function apply_settings()
             blitz = slot_number(SLOT_DATA, "blitz", 0) ~= 0,
             floor_checks = slot_number(SLOT_DATA, "floor_checks", DEFAULT_SETTINGS.floor_checks),
             dexsanity = slot_number(SLOT_DATA, "dexsanity", 0),
+            trainersanity = next(TRAINER_LIST) ~= nil,
+            more_champions = slot_number(SLOT_DATA, "more_champions", 0) ~= 0,
         })
+        -- Zygarde hunt: the counters stop (and turn green) at the numbers needed for the goal
+        for _, name in ipairs({ "core", "cell" }) do
+            local obj = Tracker:FindObjectForCode("zygarde_" .. name)
+            local goal = slot_number(SLOT_DATA, name .. "_goal", 0)
+            if obj and goal > 0 then
+                -- Older versions of PopTracker may refuse it: the counter then goes on to the items received
+                pcall(function() obj.MaxCount = goal end)
+            end
+        end
     end
     applying_settings = false
 end
@@ -81,7 +96,8 @@ local function on_setting_changed(_code)
 end
 
 for _, code in ipairs({ "location_mode", "biome_passes", "end_pass_option", "blitz", "floor_checks", "shop_count",
-    "shop_per_tier", "shop_per_visit", "dexsanity" }) do
+    "shop_per_tier", "shop_per_visit", "dexsanity",
+    "trainersanity", "more_champions" }) do
     ScriptHost:AddWatchForCode("lock setting " .. code, code, on_setting_changed)
 end
 
