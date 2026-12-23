@@ -58,6 +58,7 @@ local function apply_settings()
         for _, species_id in ipairs(SLOT_DATA.dexsanity_species or {}) do
             DEX_LIST[tonumber(species_id)] = true
         end
+        set_biome_map(SLOT_DATA.biome_map)
         TRAINER_LIST = {}
         for _, trainer_type in ipairs(SLOT_DATA.trainersanity_trainers or {}) do
             TRAINER_LIST[tonumber(trainer_type)] = true

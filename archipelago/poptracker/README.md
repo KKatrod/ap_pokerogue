@@ -93,6 +93,10 @@ Elle suit l'apworld (`__init__.py`) :
   logique (*sequence break*). Avec la Map, ils passent en vert. Un biome sans chemin de Biome Passes reste **rouge**,
   car le jeu ne peut pas y mener.
 
+- **Biome Sanity** : les couleurs suivent la carte mélangée de la seed (`biome_map` du slot data). Les flèches de
+  l'image et le bloc écrit sur chaque case (*Floors 11-20 - 1 pass*) restent ceux de la carte d'origine : pour voir
+  les vrais chemins, utiliser la carte des biomes du tracker en jeu.
+
 Règle propre au tracker, le **Ticket Vol** : avec le `Fly Ticket`, la Map et au moins 2 Floor Passes, tout
 biome relié à Town (par des biomes débloqués, avec l'option `biome_passes`) peut être atteint en recommençant
 assez de runs. Un biome (et ses cases Pokédex) qui ne serait pas accessible autrement est alors **jaune** (hors

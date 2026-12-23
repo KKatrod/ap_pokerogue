@@ -124,10 +124,34 @@ local function biome_passes_enabled()
     return count("biome_passes") > 0
 end
 
+-- Links between the biomes with Biome Sanity (nil: the usual ones, BIOME_LINKS)
+local shuffled_links = nil
+
+-- Biome Sanity: biome_map of slot_data, a list of { place, biome } for the biomes moved to another place of the biome
+-- map. A biome has the links of its place, towards the biomes of the linked places, like in the apworld
+function set_biome_map(biome_map)
+    shuffled_links = nil
+    if type(biome_map) ~= "table" or #biome_map == 0 then
+        return
+    end
+    local moved = {}
+    for _, entry in ipairs(biome_map) do
+        moved[tonumber(entry[1])] = tonumber(entry[2])
+    end
+    shuffled_links = {}
+    for place, links in pairs(BIOME_LINKS) do
+        local result = {}
+        for _, link in ipairs(links) do
+            table.insert(result, moved[link] or link)
+        end
+        shuffled_links[moved[place] or place] = result
+    end
+end
+
 -- Biomes the player can go to after the biome, with their Biome Pass if the option needs it. Same as next_biomes()
 -- in the apworld: without the Map, the next biome is random when there are several links, so none is in logic
 local function next_biomes(biome, has_map)
-    local links = BIOME_LINKS[biome] or {}
+    local links = (shuffled_links or BIOME_LINKS)[biome] or {}
     local result = {}
     if has_map or #links == 1 then
         for _, link in ipairs(links) do
