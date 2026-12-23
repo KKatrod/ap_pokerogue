@@ -199,6 +199,15 @@ describe("Archipelago - in-game tracker", () => {
     }
   });
 
+  it("counts a Pokémon met in several biomes as available once one of them can be reached", () => {
+    // Pidgey line: the Town and biomes farther away
+    useSeed({ passes: 0, dexsanity: ApDexsanityMode.STARTERS, dexSpecies: [SpeciesId.PIDGEY] });
+    const pokedex = tab(getTrackerTabs(), "pokedex");
+    expect(pokedex.groups.length).toBeGreaterThan(1);
+    expect(pokedex.groups.at(-1)!.status).toBe("locked");
+    expect(pokedex).toMatchObject({ total: 1, available: 1, done: 0 });
+  });
+
   it("lists the Pokémon of each biome not obtained yet first, with how to meet them", () => {
     const species = [...allBiomes.get(BiomeId.PLAINS).pokemonPool[BiomePoolTier.COMMON][TimeOfDay.DAY]];
     useSeed({ dexsanity: ApDexsanityMode.ALL, dexSpecies: species, checked: [getDexLocationId(species[0])] });

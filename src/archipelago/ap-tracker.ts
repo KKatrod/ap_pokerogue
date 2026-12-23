@@ -81,7 +81,9 @@ const checkKey = (check: TrackerCheck): string =>
 /** A tab with its summary */
 function makeTab(key: TrackerTab["key"], label: string, groups: TrackerGroup[], unique = false): TrackerTab {
   const all = groups.flatMap(g => g.checks);
-  const checks = unique ? [...new Map(all.map(c => [checkKey(c), c])).values()] : all;
+  // A check listed in several biomes counts once, with its best state: the last one set in the map wins
+  const bestLast = [...all].sort((a, b) => STATUS_ORDER.indexOf(b.status) - STATUS_ORDER.indexOf(a.status));
+  const checks = unique ? [...new Map(bestLast.map(c => [checkKey(c), c])).values()] : all;
   return {
     key,
     label,
