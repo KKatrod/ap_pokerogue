@@ -2449,7 +2449,6 @@ BIOME_LINKS = {
 BIOME_DEPTHS = {[0] = 0, [1] = 1, [2] = 2, [3] = 3, [4] = 2, [5] = 4, [6] = 4, [7] = 3, [8] = 3, [9] = 2, [10] = 5, [11] = 6, [12] = 5, [13] = 4, [14] = 6, [15] = 5, [16] = 5, [17] = 4, [18] = 6, [19] = 4, [20] = 4, [21] = 5, [22] = 6, [23] = 6, [24] = 5, [25] = 6, [26] = 3, [27] = 5, [28] = 6, [29] = 5, [30] = 3, [31] = 6, [40] = 4, [41] = 5, [50] = 19}
 BIOME_PASS_CODES = {[1] = "biome_pass_1", [2] = "biome_pass_2", [9] = "biome_pass_9", [4] = "biome_pass_4", [8] = "biome_pass_8", [26] = "biome_pass_26", [30] = "biome_pass_30", [7] = "biome_pass_7", [3] = "biome_pass_3", [13] = "biome_pass_13", [20] = "biome_pass_20", [5] = "biome_pass_5", [19] = "biome_pass_19", [40] = "biome_pass_40", [17] = "biome_pass_17", [6] = "biome_pass_6", [24] = "biome_pass_24", [12] = "biome_pass_12", [21] = "biome_pass_21", [15] = "biome_pass_15", [27] = "biome_pass_27", [41] = "biome_pass_41", [16] = "biome_pass_16", [10] = "biome_pass_10", [29] = "biome_pass_29", [14] = "biome_pass_14", [28] = "biome_pass_28", [11] = "biome_pass_11", [22] = "biome_pass_22", [31] = "biome_pass_31", [25] = "biome_pass_25", [18] = "biome_pass_18", [23] = "biome_pass_23"}
 TOWN_BIOME = 0
-PLAINS_BIOME = 1
 END_BIOME = 50
 BLOCK_COUNT = 20
 

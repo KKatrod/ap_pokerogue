@@ -163,7 +163,10 @@ class StartingPokemonMaxCost(Range):
 
 
 class StartWithMap(DefaultOnToggle):
-    """Start every run with a Map (lets you choose the next biome)."""
+    """Start every run with a Map (lets you choose the next biome).
+    false: the Map is an item to find. With checks tied to a biome (biome_floors, Dexsanity, Trainersanity), it is a
+    progression item: without it the next biome is random, so only the biomes on a path without any choice (the first
+    one after the Town) are in logic."""
     display_name = "Start With Map"
 
 

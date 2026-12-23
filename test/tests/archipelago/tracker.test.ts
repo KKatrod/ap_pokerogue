@@ -125,16 +125,23 @@ describe("Archipelago - in-game tracker", () => {
     expect(group(biomes, getBiomeName(BiomeId.PLAINS)).status).toBe("available");
     expect(group(biomes, getBiomeName(BiomeId.GRASS)).status).toBe("locked");
 
-    vi.restoreAllMocks();
-    useSeed({
-      mode: ApLocationMode.BIOME_FLOORS,
-      passes: 5,
-      biomePasses: true,
-      receivedBiomePasses: [BiomeId.PLAINS, BiomeId.GRASS],
-      checked: [getBiomeLocationId(BiomeId.GRASS, 1)],
-    });
-    biomes = tab(getTrackerTabs(), "biomes");
-    expect(group(biomes, getBiomeName(BiomeId.GRASS))).toMatchObject({ status: "available", done: 1 });
+    // Out of logic without the Map, even when the Grass is the only unlocked biome after the Plains
+    for (const [map, status] of [
+      [false, "reachable"],
+      [true, "available"],
+    ] as const) {
+      vi.restoreAllMocks();
+      useSeed({
+        mode: ApLocationMode.BIOME_FLOORS,
+        passes: 5,
+        biomePasses: true,
+        receivedBiomePasses: [BiomeId.PLAINS, BiomeId.GRASS],
+        checked: [getBiomeLocationId(BiomeId.GRASS, 1)],
+        map,
+      });
+      biomes = tab(getTrackerTabs(), "biomes");
+      expect(group(biomes, getBiomeName(BiomeId.GRASS))).toMatchObject({ status, done: 1 });
+    }
   });
 
   it("follows the shuffled biome map with Biome Sanity", () => {
@@ -180,6 +187,16 @@ describe("Archipelago - in-game tracker", () => {
     expect(checks.some(c => c.status === "done")).toBe(true);
     expect(checks.some(c => c.status !== "done")).toBe(true);
     expect(pokedex.groups.every(g => g.total > 0)).toBe(true);
+  });
+
+  it("needs the Map for the Dexsanity Pokémon met after the Plains", () => {
+    for (const map of [false, true]) {
+      vi.restoreAllMocks();
+      useSeed({ passes: 5, map, dexsanity: ApDexsanityMode.STARTERS, dexSpecies: [SpeciesId.BULBASAUR] });
+      const pokedex = tab(getTrackerTabs(), "pokedex");
+      const grass = group(pokedex, getBiomeName(BiomeId.GRASS));
+      expect(grass.checks.every(c => c.status === (map ? "available" : "reachable"))).toBe(true);
+    }
   });
 
   it("lists the Pokémon of each biome not obtained yet first, with how to meet them", () => {

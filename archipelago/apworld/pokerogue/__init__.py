@@ -193,21 +193,33 @@ def trainer_location_id(trainer_id: int) -> int:
     return BASE_ID + TRAINER_LOCATION_OFFSET + trainer_id
 
 
-def can_reach_biome(state: CollectionState, player: int, target: int, block_count: int = BLOCK_COUNT,
-                    links: Optional[Dict[int, List[int]]] = None) -> bool:
+def next_biomes(biome_id: int, links: Dict[int, List[int]], has_map: bool) -> List[int]:
     """
-    Whether a run can get to the biome with the Floor Passes and Biome Passes collected: the biome changes after each
-    floor multiple of 10 (block k needs k Floor Passes), only towards unlocked biomes.
+    Biomes the player can go to on purpose after the biome (but the End, forced at the end of the run): without the
+    Map, the next biome is drawn at random when there are several links. The Biome Passes not received yet don't
+    count here, although they leave fewer choices: receiving a pass must never take a biome out of logic.
+    """
+    targets = links.get(biome_id, [])
+    return [link for link in targets if link != END_BIOME] if has_map or len(targets) == 1 else []
+
+
+def can_reach_biome(state: CollectionState, player: int, target: int, block_count: int = BLOCK_COUNT,
+                    links: Optional[Dict[int, List[int]]] = None, biome_passes: bool = True) -> bool:
+    """
+    Whether a run can get to the biome with the Floor Passes, the Map and (`biome_passes`) the Biome Passes
+    collected: the biome changes after each floor multiple of 10 (block k needs k Floor Passes), only towards
+    unlocked biomes, chosen with the Map (see `next_biomes`).
     Going back to the Town (no unlocked next biome) never reaches a biome sooner, so it is not followed.
     """
     max_depth = min(state.count(FLOOR_PASS, player), block_count - 2)
+    has_map = state.has(MAP, player)
     seen: Set[int] = {TOWN_BIOME}
     frontier: Set[int] = {TOWN_BIOME}
     for _depth in range(max_depth):
         if target in seen:
             return True
-        frontier = {link for biome in frontier for link in (links or BIOME_LINKS).get(biome, [])
-                    if link != END_BIOME and link not in seen and state.has(BIOME_PASSES[link], player)}
+        frontier = {link for biome in frontier for link in next_biomes(biome, links or BIOME_LINKS, has_map)
+                    if link not in seen and (not biome_passes or state.has(BIOME_PASSES[link], player))}
         if not frontier:
             break
         seen |= frontier
@@ -372,16 +384,15 @@ class PokeRogueWorld(World):
                 and (not self.uses_end_pass() or state.has(END_PASS, self.player)))
 
     def can_reach_biome_floors(self, state: CollectionState, biome_id: int) -> bool:
-        """Whether a run can get to the biome (Floor Passes, and Biome Passes with `biome_passes: true`)"""
+        """Whether a run can get to the biome (Floor Passes, Map, and Biome Passes with `biome_passes: true`)"""
         if biome_id == TOWN_BIOME:
             return True
         if biome_id == END_BIOME:
             return self.can_reach_end(state)
         if biome_id not in BIOME_DEPTHS:
             return False
-        if self.uses_biome_passes() and biome_id in BIOME_PASSES:
-            return can_reach_biome(state, self.player, biome_id, self.get_block_count(), self.biome_links)
-        return state.has(FLOOR_PASS, self.player, self.biome_depths[biome_id])
+        return can_reach_biome(state, self.player, biome_id, self.get_block_count(), self.biome_links,
+                               self.uses_biome_passes())
 
     def get_dex_species(self) -> List[int]:
         """
@@ -455,12 +466,13 @@ class PokeRogueWorld(World):
         """
         Biomes where a Gym Leader can be met with the passes collected. The Gym Leaders only come in some blocks, so
         the biome has to be reached exactly in one of them: every path of the biome map is followed, one biome per
-        block (a run can come back to a biome).
+        block (a run can come back to a biome). Without the Map, only the paths that leave no choice count.
         """
         passes = min(state.count(FLOOR_PASS, self.player), self.get_block_count() - 2)
         locked = frozenset(biome_id for biome_id, name in BIOME_PASSES.items()
                            if self.uses_biome_passes() and not state.has(name, self.player))
-        key = (passes, locked)
+        has_map = state.has(MAP, self.player)
+        key = (passes, locked, has_map)
         if key not in self.leader_biomes_cache:
             leader_blocks = self.get_leader_blocks()
             found: Set[int] = set()
@@ -468,8 +480,8 @@ class PokeRogueWorld(World):
             for block in range(passes + 1):
                 if block in leader_blocks:
                     found |= current
-                current = {link for biome in current for link in self.biome_links.get(biome, [])
-                           if link != END_BIOME and link not in locked}
+                current = {link for biome in current for link in next_biomes(biome, self.biome_links, has_map)
+                           if link not in locked}
             self.leader_biomes_cache[key] = frozenset(found)
         return self.leader_biomes_cache[key]
 
@@ -516,15 +528,16 @@ class PokeRogueWorld(World):
             return PokeRogueItem(name, ItemClassification.progression, None, self.player)
         if name in ITEM_CLASSIFICATION:
             classification = CLASSIFICATIONS[ITEM_CLASSIFICATION[name]]
+            if name == MAP and self.has_biome_checks():
+                # Needed to choose the biome to go to
+                classification = ItemClassification.progression
         elif name == END_PASS:
             # Needed to reach the last floors
             classification = ItemClassification.progression
         elif name in BIOME_PASSES.values():
             # Only needed to reach the biome floor, Dexsanity and Trainersanity checks
             classification = (ItemClassification.progression
-                              if self.has_biome_locations() or self.options.dexsanity.value
-                              or self.options.trainersanity.value
-                              else ItemClassification.useful)
+                              if self.has_biome_checks() else ItemClassification.useful)
         else:
             classification = ItemClassification.useful  # Pokemon unlocks
         return PokeRogueItem(name, classification, self.item_name_to_id[name], self.player)
@@ -544,6 +557,10 @@ class PokeRogueWorld(World):
 
     def has_biome_locations(self) -> bool:
         return self.options.location_mode.value in (LocationMode.option_biome_floors, LocationMode.option_both)
+
+    def has_biome_checks(self) -> bool:
+        """Whether some checks are tied to a biome: biome floors, Dexsanity or Trainersanity"""
+        return bool(self.has_biome_locations() or self.options.dexsanity.value or self.options.trainersanity.value)
 
     def get_mono_type(self) -> Optional[str]:
         value = self.options.mono_type.value
@@ -670,6 +687,8 @@ class PokeRogueWorld(World):
         start, and the items placed last can only go where the items already placed lead, so they land earlier in
         the multiworld. The passes of the near biomes are moved to the start of the pool (the nearest first) and
         those of the far biomes to its end (the farthest last).
+        Map, when the biome checks need it: placed after the passes, so it lands early. Almost every biome needs it: at
+        a random rank, the few checks open without it could be full (failed generation), or it could come very late.
         Zygarde Cores and Cells: placed last (start of the pool). They open nothing, so they must not take the few
         checks that the passes need.
         """
@@ -692,6 +711,8 @@ class PokeRogueWorld(World):
             far = [item for item in passes if depths[BIOME_PASS_IDS[item.name]] > middle]
             progitempool[:0] = near
             progitempool += far
+        # Stable sort: the order of the others is kept
+        progitempool.sort(key=lambda item: not (item.game == GAME_NAME and item.name == MAP))
         if zygarde:
             # Stable sort: the order of the others is kept
             progitempool.sort(key=lambda item: id(item) not in zygarde)
@@ -735,17 +756,15 @@ class PokeRogueWorld(World):
             blocks.append(region)
             previous = region
 
-        # Biome floors: available from the first block where the biome can be reached (with Biome Passes, also
-        # needs the passes of a path from the Town to the biome)
+        # Biome floors: available from the first block where the biome can be reached (also needs the Map after the
+        # first biomes, and with Biome Passes the passes of a path from the Town to the biome)
         if with_biomes:
-            biome_passes = self.uses_biome_passes()
             for biome_id in sorted(BIOME_DEPTHS):
                 depth = self.get_biome_depth(biome_id)
                 for floor in biome_floors(biome_id):
                     location = self.add_location(blocks[depth], biome_location_name(BIOME_NAMES[biome_id], floor))
-                    if biome_passes and biome_id in BIOME_PASSES:
-                        location.access_rule = lambda state, b=biome_id: can_reach_biome(state, self.player, b,
-                                                                                         block_count, self.biome_links)
+                    if biome_id in BIOME_PASSES:
+                        location.access_rule = lambda state, b=biome_id: self.can_reach_biome_floors(state, b)
 
         # Shop items: available from the block of their tier's first floor (over several runs if needed)
         per_tier = self.options.shop_items_per_tier.value
@@ -811,6 +830,13 @@ class PokeRogueWorld(World):
         elif self.uses_end_pass():
             pool.append(self.create_item(END_PASS))
 
+        # Map: always in the pool when the biome checks need it and it is not given from the start (otherwise it comes
+        # with the bonus items below, while there is room)
+        start_with_map = bool(self.options.start_with_map.value)
+        map_in_logic = self.has_biome_checks() and not start_with_map
+        if map_in_logic:
+            pool.append(self.create_item(MAP))
+
         # Zygarde hunt: the Cores and the Cells, all of them needed or not
         if self.has_goal(Goal.option_zygarde_hunt):
             pool += [self.create_item(ZYGARDE_CORE) for _ in range(self.options.core_goal.value)]
@@ -831,7 +857,6 @@ class PokeRogueWorld(World):
         pool += [self.create_item(name) for name in self.pick_pool_pokemon(remaining, pokemon_count)]
 
         # Map given from the start (permanent bonus item: the game grants it at the start of every run)
-        start_with_map = bool(self.options.start_with_map.value)
         if start_with_map:
             self.multiworld.push_precollected(self.create_item(MAP))
 
@@ -842,7 +867,7 @@ class PokeRogueWorld(World):
             for name, _id, category, _cls in ITEMS:
                 if category != "bonus" or len(pool) >= location_count:
                     continue
-                held_max = ITEM_MAX.get(name, 1) - (1 if name == MAP and start_with_map else 0)
+                held_max = ITEM_MAX.get(name, 1) - (1 if name == MAP and (start_with_map or map_in_logic) else 0)
                 if copy < held_max:
                     pool.append(self.create_item(name))
             if copy == 0:

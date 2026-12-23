@@ -230,6 +230,12 @@ describe("Archipelago - Trainersanity", () => {
       useSeed(kind("leader", "elite", "champion"));
       passes(1);
       expect(group(BiomeId.PLAINS).status).toBe("available");
+      // Without the Map, the biomes after the Plains only come up by chance
+      const hasMap = vi.spyOn(archipelago, "hasMap").mockReturnValue(false);
+      passes(4);
+      expect(group(BiomeId.PLAINS).status).toBe("available");
+      expect(group(BiomeId.TALL_GRASS).status).toBe("reachable");
+      hasMap.mockReturnValue(true);
       // 3 biomes away: no Gym Leader on floors 31-40, the next ones are on floors 41-50
       passes(3);
       expect(group(BiomeId.TALL_GRASS).status).toBe("locked");

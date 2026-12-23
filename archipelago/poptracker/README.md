@@ -83,18 +83,17 @@ Elle suit l'apworld (`__init__.py`) :
   chaque biome a son Biome Pass. Il faut aussi un Floor Pass par changement de biome (`can_reach_biome` de
   l'apworld, réécrit en Lua dans `scripts/logic.lua`). Par exemple, Tall Grass demande les passes de Plains,
   Grass et Tall Grass, plus 3 Floor Passes. Town n'a pas de passe. End n'en a pas non plus : il reste au bloc 19.
-  La Map ne change rien à cette logique.
 - **Pass de la Fin** (`biome_passes: end_only`) : le dernier bloc d'étages (End) demande tous les Floor Passes et
   le `Biome Pass - End`.
 
 
-Règle propre au tracker, **sans l'option `biome_passes`** (mode `biome_floors` / `both`) : sans la Map, le
-biome suivant est tiré au hasard. Dès qu'on a assez de passes pour leur bloc, les étages des biomes autres que
-Town, Plains et End sont donc affichés **en jaune** : accessibles mais hors logique (*sequence break*). Avec la
-Map, ils passent en vert. Avec l'option, un biome sans chemin de Biome Passes est **rouge**, car le jeu ne peut
-pas y mener.
+- **Map** : sans elle, le biome suivant est tiré au hasard dès qu'il y a plusieurs chemins. Seuls Town et Plains
+  (le seul biome après Town) sont alors en logique, comme dans l'apworld à partir de la 0.25.0. Les biomes que le
+  hasard peut donner avec les passes reçus (étages, Pokédex et dresseurs) sont **en jaune** : accessibles mais hors
+  logique (*sequence break*). Avec la Map, ils passent en vert. Un biome sans chemin de Biome Passes reste **rouge**,
+  car le jeu ne peut pas y mener.
 
-Autre règle propre au tracker, le **Ticket Vol** : avec le `Fly Ticket`, la Map et au moins 2 Floor Passes, tout
+Règle propre au tracker, le **Ticket Vol** : avec le `Fly Ticket`, la Map et au moins 2 Floor Passes, tout
 biome relié à Town (par des biomes débloqués, avec l'option `biome_passes`) peut être atteint en recommençant
 assez de runs. Un biome (et ses cases Pokédex) qui ne serait pas accessible autrement est alors **jaune** (hors
 logique) au lieu de rouge. L'apworld n'en tient pas compte.

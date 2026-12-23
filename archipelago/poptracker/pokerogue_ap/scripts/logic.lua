@@ -120,9 +120,33 @@ local function has_biome_pass(biome_id)
     return code ~= nil and count(code) > 0
 end
 
+local function biome_passes_enabled()
+    return count("biome_passes") > 0
+end
+
+-- Biomes the player can go to after the biome, with their Biome Pass if the option needs it. Same as next_biomes()
+-- in the apworld: without the Map, the next biome is random when there are several links, so none is in logic
+local function next_biomes(biome, has_map)
+    local links = BIOME_LINKS[biome] or {}
+    local result = {}
+    if has_map or #links == 1 then
+        for _, link in ipairs(links) do
+            if link ~= END_BIOME and (not biome_passes_enabled() or has_biome_pass(link)) then
+                table.insert(result, link)
+            end
+        end
+    end
+    return result
+end
+
+local function has_map()
+    return count("map") > 0
+end
+
 -- Same as can_reach_biome() in the apworld: the biome changes after each floor multiple of 10 (block k needs
--- k Floor Passes), only towards biomes whose Biome Pass was received
-function can_reach_biome(target)
+-- k Floor Passes), only towards biomes whose Biome Pass was received (with the biome_passes option).
+-- with_map: whether the player holds the Map; true tells what can come up by chance
+function can_reach_biome(target, with_map)
     local max_depth = math.min(count("pass"), block_count() - 2)
     local seen = { [TOWN_BIOME] = true }
     local frontier = { TOWN_BIOME }
@@ -132,8 +156,8 @@ function can_reach_biome(target)
         end
         local next_frontier = {}
         for _, biome in ipairs(frontier) do
-            for _, link in ipairs(BIOME_LINKS[biome] or {}) do
-                if link ~= END_BIOME and not seen[link] and has_biome_pass(link) then
+            for _, link in ipairs(next_biomes(biome, with_map)) do
+                if not seen[link] then
                     seen[link] = true
                     table.insert(next_frontier, link)
                 end
@@ -147,10 +171,6 @@ function can_reach_biome(target)
     return seen[target] == true
 end
 
-local function biome_passes_enabled()
-    return count("biome_passes") > 0
-end
-
 -- Fly Ticket (with the Map): the biomes already visited are offered when the biome changes. With 2 Floor Passes,
 -- a run reaches floor 30 (Town, then two biomes), so a biome 2 steps away gets visited; the next run flies to it
 -- from the Town and visits the biomes after it, and so on: with enough runs, every biome with a path from the Town
@@ -159,14 +179,13 @@ local function fly_reachable(biome_id)
     if count("fly_ticket") == 0 or count("map") == 0 or count("pass") < 2 then
         return false
     end
-    local passes_needed = biome_passes_enabled()
     local seen = { [TOWN_BIOME] = true }
     local frontier = { TOWN_BIOME }
     while #frontier > 0 do
         local next_frontier = {}
         for _, biome in ipairs(frontier) do
-            for _, link in ipairs(BIOME_LINKS[biome] or {}) do
-                if link ~= END_BIOME and not seen[link] and (not passes_needed or has_biome_pass(link)) then
+            for _, link in ipairs(next_biomes(biome, true)) do
+                if not seen[link] then
                     seen[link] = true
                     table.insert(next_frontier, link)
                 end
@@ -177,31 +196,17 @@ local function fly_reachable(biome_id)
     return seen[biome_id] == true
 end
 
--- Biome floors are reachable with the Floor Passes of their block (or out of logic with the Fly Ticket), and in
--- logic with:
--- * the biome_passes option: the apworld rule (Floor Passes and the Biome Passes of a path from the Town); a biome
---   without such a path cannot come up at all;
--- * no option: the Map after the Plains (tracker-only rule: without the Map the next biome is random, so the
---   floors are a sequence break)
--- Without the Fly Ticket (the rule of the apworld)
-local function biome_reachable_by_floors(biome_id)
-    if biome_passes_enabled() then
-        return can_reach_biome(biome_id)
-    end
-    return count("pass") >= BIOME_DEPTHS[biome_id]
+-- In logic: the rule of the apworld (Floor Passes, Map after the first biomes, and the Biome Passes of a path from
+-- the Town with biome_passes: true)
+function biome_in_logic(biome_id)
+    return can_reach_biome(tonumber(biome_id), has_map())
 end
 
+-- Also out of logic: by chance without the Map, or with the Fly Ticket. With the biome_passes option, a biome without
+-- a path of Biome Passes cannot come up at all
 function biome_reachable(biome_id)
     biome_id = tonumber(biome_id)
-    return biome_reachable_by_floors(biome_id) or fly_reachable(biome_id)
-end
-
-function biome_in_logic(biome_id)
-    biome_id = tonumber(biome_id)
-    if biome_passes_enabled() then
-        return can_reach_biome(biome_id)
-    end
-    return count("pass") >= BIOME_DEPTHS[biome_id] and (biome_id == PLAINS_BIOME or count("map") > 0)
+    return can_reach_biome(biome_id, true) or fly_reachable(biome_id)
 end
 
 -- Dexsanity -------------------------------------------------------------------------------------------------
@@ -238,16 +243,12 @@ function dex_box_in_logic(biome_id)
     if biome_id == "any" then
         return false
     end
-    biome_id = tonumber(biome_id)
-    if biome_id == TOWN_BIOME then
-        return true
-    end
-    return biome_reachable_by_floors(biome_id)
+    return biome_in_logic(biome_id)
 end
 
--- Also out of logic with the Fly Ticket
+-- Also out of logic, see biome_reachable
 function dex_box_reachable(biome_id)
-    return dex_box_in_logic(biome_id) or (biome_id ~= "any" and fly_reachable(tonumber(biome_id)))
+    return dex_box_in_logic(biome_id) or (biome_id ~= "any" and biome_reachable(biome_id))
 end
 
 -- Trainersanity ---------------------------------------------------------------------------------------------
@@ -281,22 +282,19 @@ end
 
 -- Same as get_leader_biomes() in the apworld: the biome has to be reached exactly in one of those blocks, so every
 -- path is followed, one biome per block
-local function leader_reachable(target)
-    local passes_needed = biome_passes_enabled()
+local function leader_reachable(target, with_map)
     local current = { [TOWN_BIOME] = true }
     for block = 0, math.min(count("pass"), block_count() - 2) do
         if current[target] and is_leader_block(block) then
             return true
         end
-        local next_biomes = {}
+        local next_current = {}
         for biome in pairs(current) do
-            for _, link in ipairs(BIOME_LINKS[biome] or {}) do
-                if link ~= END_BIOME and (not passes_needed or has_biome_pass(link)) then
-                    next_biomes[link] = true
-                end
+            for _, link in ipairs(next_biomes(biome, with_map)) do
+                next_current[link] = true
             end
         end
-        current = next_biomes
+        current = next_current
     end
     return false
 end
@@ -306,14 +304,19 @@ function trainer_in_logic(arg)
     local kind, biome_id = string.match(arg, "^(%a+)_(%d+)$")
     biome_id = tonumber(biome_id)
     if kind == "leader" then
-        return leader_reachable(biome_id)
+        return leader_reachable(biome_id, has_map())
     end
-    return biome_id == TOWN_BIOME or biome_reachable_by_floors(biome_id)
+    return biome_in_logic(biome_id)
 end
 
--- Also out of logic with the Fly Ticket
+-- Also out of logic: by chance without the Map, or with the Fly Ticket
 function trainer_reachable(arg)
-    return trainer_in_logic(arg) or fly_reachable(tonumber(string.match(arg, "_(%d+)$")))
+    local kind, biome_id = string.match(arg, "^(%a+)_(%d+)$")
+    biome_id = tonumber(biome_id)
+    if kind == "leader" then
+        return leader_reachable(biome_id, true) or fly_reachable(biome_id)
+    end
+    return biome_reachable(biome_id)
 end
 
 -- The Elite Four and the Champion are on the block before the End

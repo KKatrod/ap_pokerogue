@@ -34,7 +34,7 @@ BASE_ID = data["BASE_ID"]
 FINAL_WAVE = data["FINAL_WAVE"]
 GATE = data["GATE_INTERVAL"]
 BLOCK_COUNT = FINAL_WAVE // GATE
-TOWN, PLAINS, END = 0, 1, 50
+TOWN, END = 0, 50
 ITEM_IDS = {name: item_id for name, item_id, _cat, _cls in data["ITEMS"]}
 MAX_SHOP_ITEMS = 350  # ShopItemCount.range_end in options.py
 MAX_SHOP_ITEMS_PER_TIER = 50  # ShopItemsPerTier.range_end in options.py
@@ -365,8 +365,8 @@ def biome_access_rules(biome_id):
         return None
     if biome_id == END:
         return ["$end_reachable"]  # forced at the last block (19, or 9 with Blitz), End Pass with end_only
-    # scripts/logic.lua: reachable with the Floor Passes (and the Biome Passes with the biome_passes option);
-    # in logic once biome_in_logic is also true, otherwise a sequence break ([...] is an optional requirement)
+    # scripts/logic.lua: reachable with the Floor Passes (and the Biome Passes with the biome_passes option), by
+    # chance without the Map; in logic once biome_in_logic is also true, otherwise a sequence break ([...] is an optional requirement)
     return [f"$biome_reachable|{biome_id},[$biome_in_logic|{biome_id}]"]
 
 
@@ -416,8 +416,8 @@ def dex_locations(centres):
         locations.append({
             "name": name,
             "visibility_rules": ["$dexsanity_on"],
-            # The biome can be reached (Floor Passes, and Biome Passes with biome_passes: true), or the End; out of
-            # logic with the Fly Ticket
+            # The biome can be reached (Floor Passes, Map, and Biome Passes with biome_passes: true), or the End; out
+            # of logic by chance without the Map, or with the Fly Ticket
             "access_rules": [f"$dex_box_reachable|{box},[$dex_box_in_logic|{box}]"
                              for box in ['any' if biome_id is None else biome_id]],
             "sections": [{"name": DEX_NAMES[s], "visibility_rules": rules} for s, rules in sections],
@@ -505,7 +505,6 @@ def location_mapping_lua():
         "BIOME_DEPTHS = {" + ", ".join(f"[{b}] = {DEPTHS[b]}" for b in sorted(DEPTHS)) + "}",
         "BIOME_PASS_CODES = {" + ", ".join(f'[{b}] = "{biome_pass_code(b)}"' for b in BIOME_PASSES) + "}",
         f"TOWN_BIOME = {TOWN}",
-        f"PLAINS_BIOME = {PLAINS}",
         f"END_BIOME = {END}",
         f"BLOCK_COUNT = {BLOCK_COUNT}",
         "",

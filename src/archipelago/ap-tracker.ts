@@ -176,16 +176,27 @@ class Reach {
     return block >= this.blockCount - 1 ? this.endReachable : this.passes >= block;
   }
 
-  /** Same as `can_reach_biome` in the apworld: towards biomes whose Biome Pass was received */
-  canReachBiome(target: BiomeId): boolean {
+  /**
+   * Biomes the player can go to after the biome, with their Biome Pass if needed (same as `next_biomes` in the
+   * apworld): without the Map, the next biome is random when there are several links
+   */
+  private getNextBiomes(biome: BiomeId, hasMap: boolean): BiomeId[] {
+    const links = getBiomeLinks().get(biome) ?? [];
+    return hasMap || links.length === 1
+      ? links.filter(link => link !== BiomeId.END && (!this.biomePasses || archipelago.hasBiomePass(link)))
+      : [];
+  }
+
+  /** Same as `can_reach_biome` in the apworld */
+  private canReachBiome(target: BiomeId, hasMap: boolean): boolean {
     const maxDepth = Math.min(this.passes, this.blockCount - 2);
     const seen = new Set<BiomeId>([BiomeId.TOWN]);
     let frontier: BiomeId[] = [BiomeId.TOWN];
     for (let depth = 0; depth < maxDepth && !seen.has(target); depth++) {
       const next: BiomeId[] = [];
       for (const biome of frontier) {
-        for (const link of getBiomeLinks().get(biome) ?? []) {
-          if (link !== BiomeId.END && !seen.has(link) && archipelago.hasBiomePass(link)) {
+        for (const link of this.getNextBiomes(biome, hasMap)) {
+          if (!seen.has(link)) {
             seen.add(link);
             next.push(link);
           }
@@ -211,27 +222,29 @@ class Reach {
     return waves.some(w => (archipelago.isBlitz() ? BLITZ_GYM_WAVES.includes(w) : w % 30 === 20 || w % 30 === 0));
   }
 
-  private leaderBiomes: Set<BiomeId> | null = null;
+  /** By whether the Map is held */
+  private readonly leaderBiomes = new Map<boolean, Set<BiomeId>>();
 
   /**
    * Biomes where a Gym Leader can be met (same as `get_leader_biomes` in the apworld): the Gym Leaders only come in
    * some blocks, so every path of the biome map is followed, one biome per block
    */
-  private getLeaderBiomes(): Set<BiomeId> {
-    if (!this.leaderBiomes) {
-      this.leaderBiomes = new Set();
+  private getLeaderBiomes(hasMap: boolean): Set<BiomeId> {
+    let leaderBiomes = this.leaderBiomes.get(hasMap);
+    if (!leaderBiomes) {
+      leaderBiomes = new Set();
+      this.leaderBiomes.set(hasMap, leaderBiomes);
       let current = new Set<BiomeId>([BiomeId.TOWN]);
       for (let block = 0; block <= Math.min(this.passes, this.blockCount - 2); block++) {
         if (this.isLeaderBlock(block)) {
-          current.forEach(biome => this.leaderBiomes!.add(biome));
+          for (const biome of current) {
+            leaderBiomes.add(biome);
+          }
         }
-        const links = [...current].flatMap(biome => getBiomeLinks().get(biome) ?? []);
-        current = new Set(
-          links.filter(link => link !== BiomeId.END && (!this.biomePasses || archipelago.hasBiomePass(link))),
-        );
+        current = new Set([...current].flatMap(biome => this.getNextBiomes(biome, hasMap)));
       }
     }
-    return this.leaderBiomes;
+    return leaderBiomes;
   }
 
   /** State of a trainer not beaten yet, in one of its biomes (`null`: a member of a league) */
@@ -240,25 +253,24 @@ class Reach {
       // The league is on the block before the End
       return this.passes >= this.blockCount - 2 ? "available" : "locked";
     }
-    const inLogic = trainer.kind === "leader" ? this.getLeaderBiomes().has(biome) : this.biomeReachable(biome);
-    if (inLogic) {
+    if (trainer.kind !== "leader") {
+      return this.biomeStatus(biome);
+    }
+    if (this.getLeaderBiomes(this.hasMap).has(biome)) {
       return "available";
     }
-    return this.flyReachable(biome) ? "reachable" : "locked";
+    return this.getLeaderBiomes(true).has(biome) || this.flyReachable(biome) ? "reachable" : "locked";
   }
 
-  /** The biome can come up in a run (Floor Passes, and Biome Passes with `biome_passes: true`) */
-  biomeReachable(biome: BiomeId): boolean {
+  /** The biome can come up in a run (Floor Passes, and Biome Passes with `biome_passes: true`), by chance or not */
+  private biomeReachable(biome: BiomeId, hasMap: boolean): boolean {
     if (biome === BiomeId.TOWN) {
       return true;
     }
     if (biome === BiomeId.END) {
       return this.endReachable;
     }
-    if (this.biomePasses) {
-      return this.canReachBiome(biome);
-    }
-    return this.passes >= (getBiomeDepths().get(biome) ?? Number.POSITIVE_INFINITY);
+    return this.canReachBiome(biome, hasMap);
   }
 
   /**
@@ -284,15 +296,14 @@ class Reach {
   }
 
   /**
-   * State of a biome: without Biome Passes, the next biome is random without the Map (out of logic) after the one
-   * right after the Town; the Fly Ticket can also reach it (out of logic)
+   * State of a biome: without the Map, the next biome is random after the one right after the Town (out of logic);
+   * the Fly Ticket can also reach it (out of logic)
    */
   biomeStatus(biome: BiomeId): TrackerStatus {
-    if (!this.biomeReachable(biome)) {
-      return this.flyReachable(biome) ? "reachable" : "locked";
+    if (this.biomeReachable(biome, this.hasMap)) {
+      return "available";
     }
-    const needsMap = !this.biomePasses && (getBiomeDepths().get(biome) ?? 0) > 1 && biome !== BiomeId.END;
-    return needsMap && !this.hasMap ? "reachable" : "available";
+    return this.biomeReachable(biome, true) || this.flyReachable(biome) ? "reachable" : "locked";
   }
 }
 
@@ -496,16 +507,6 @@ export function getDexEncounters(speciesId: SpeciesId, biome: BiomeId): TrackerE
     .sort((a, b) => a.tier - b.tier || a.speciesId - b.speciesId);
 }
 
-const dexStatus = (done: boolean, reachable: boolean, byFly = false): TrackerStatus => {
-  if (done) {
-    return "done";
-  }
-  if (reachable) {
-    return "available";
-  }
-  return byFly ? "reachable" : "locked";
-};
-
 /** The Pokémon of the Dexsanity list, by biome where they can be obtained */
 function groupDexChecks(reach: Reach): { byBiome: Map<number, TrackerCheck[]>; anywhere: TrackerCheck[] } {
   const mode = archipelago.getDexsanityMode();
@@ -514,14 +515,15 @@ function groupDexChecks(reach: Reach): { byBiome: Map<number, TrackerCheck[]>; a
   for (const speciesId of archipelago.getDexsanitySpecies()) {
     const label = speciesDataRegistry.getSpecies(speciesId).name;
     const biomes = getDexBiomes(speciesId, mode);
-    const done = archipelago.isLocationChecked(getDexLocationId(speciesId));
+    // The first floor of the End offers any Pokémon not obtained yet
+    const getStatus = (otherwise: TrackerStatus) =>
+      checkStatus(getDexLocationId(speciesId), reach.endReachable ? "available" : otherwise);
     if (biomes.size === 0) {
-      anywhere.push({ label, speciesId, status: dexStatus(done, reach.endReachable) });
+      anywhere.push({ label, speciesId, status: getStatus("locked") });
     }
     for (const biome of biomes) {
-      const reachable = reach.endReachable || reach.biomeReachable(biome as BiomeId);
       const checks = byBiome.get(biome) ?? [];
-      checks.push({ label, speciesId, status: dexStatus(done, reachable, reach.flyReachable(biome as BiomeId)) });
+      checks.push({ label, speciesId, status: getStatus(reach.biomeStatus(biome as BiomeId)) });
       byBiome.set(biome, checks);
     }
   }
