@@ -4,6 +4,7 @@ import { apHooks } from "#app/archipelago/ap-hooks";
 import { Battle } from "#app/battle";
 import {
   ANTI_VARIANCE_WEIGHT_MODIFIER,
+  ARCHIPELAGO_LEVEL_HARD_CAP_FACTOR,
   AVERAGE_ENCOUNTERS_PER_RUN_TARGET,
   BASE_MYSTERY_ENCOUNTER_SPAWN_WEIGHT,
   MYSTERY_ENCOUNTER_SPAWN_MAX_WEIGHT,
@@ -2306,6 +2307,17 @@ export class BattleScene extends SceneBase {
     const difficultyWaveIndex = this.gameMode.getWaveForDifficulty(waveIndex);
     const baseLevel = (1 + difficultyWaveIndex / 2 + Math.pow(difficultyWaveIndex / 25, 2)) * 1.2;
     return Math.ceil(baseLevel / 2) * 2 + 2;
+  }
+
+  /**
+   * Highest level the Rare Candies can reach. Only in the Archipelago mode, where the Candy Jars are kept from one run
+   * to the next: {@linkcode ARCHIPELAGO_LEVEL_HARD_CAP_FACTOR} times the level cap, rounded up. That is the first level
+   * where Dynamax Cannon hits a Pokémon with its full power (210 when the level cap is 200).
+   */
+  getLevelHardCap(): number {
+    return this.gameMode?.isArchipelago
+      ? Math.ceil(this.getMaxExpLevel() * ARCHIPELAGO_LEVEL_HARD_CAP_FACTOR)
+      : Number.MAX_SAFE_INTEGER;
   }
 
   randomSpecies(

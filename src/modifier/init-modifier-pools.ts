@@ -58,13 +58,18 @@ function initWildModifierPool() {
   });
 }
 
+/** Whether a Rare Candy would do something (always outside the Archipelago mode, which has a level hard cap) */
+function canGainLevels(party: Pokemon[]): boolean {
+  return party.some(p => p.level < globalScene.getLevelHardCap());
+}
+
 /**
  * Initialize the common modifier pool
  */
 function initCommonModifierPool() {
   modifierPool[ModifierTier.COMMON] = [
     new WeightedModifierType(modifierTypes.POKEBALL, () => (hasMaximumBalls(PokeballType.POKEBALL) ? 0 : 6), 6),
-    new WeightedModifierType(modifierTypes.RARE_CANDY, 2),
+    new WeightedModifierType(modifierTypes.RARE_CANDY, party => (canGainLevels(party) ? 2 : 0), 2),
     new WeightedModifierType(
       modifierTypes.POTION,
       (party: Pokemon[]) => {
@@ -546,7 +551,7 @@ function initUltraModifierPool() {
     new WeightedModifierType(modifierTypes.CANDY_JAR, skipInLastClassicWaveOrDefault(5)),
     new WeightedModifierType(modifierTypes.ATTACK_TYPE_BOOSTER, 9),
     new WeightedModifierType(modifierTypes.TM_ULTRA, 11),
-    new WeightedModifierType(modifierTypes.RARER_CANDY, 4),
+    new WeightedModifierType(modifierTypes.RARER_CANDY, party => (canGainLevels(party) ? 4 : 0), 4),
     new WeightedModifierType(modifierTypes.GOLDEN_PUNCH, skipInLastClassicWaveOrDefault(2)),
     new WeightedModifierType(modifierTypes.IV_SCANNER, skipInLastClassicWaveOrDefault(4)),
     new WeightedModifierType(modifierTypes.EXP_CHARM, skipInLastClassicWaveOrDefault(8)),

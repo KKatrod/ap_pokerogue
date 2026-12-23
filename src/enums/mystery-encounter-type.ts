@@ -36,4 +36,6 @@ export enum MysteryEncounterType {
   ARCHIPELAGO_KATROD,
   /** Archipelago mode only, with Dexsanity: Professor Oak (forced once per run, see `ArchipelagoManager.getOakWave`) */
   ARCHIPELAGO_OAK,
+  /** Archipelago mode only: the Old Master and her harsh trainings (common, from floor 30) */
+  ARCHIPELAGO_OLD_MASTER,
 }

@@ -901,7 +901,8 @@ export class PokemonLevelIncrementModifierType extends PokemonModifierType {
       localeKey,
       iconImage,
       (_type, args) => new PokemonLevelIncrementModifier(this, (args[0] as PlayerPokemon).id),
-      (_pokemon: PlayerPokemon) => null,
+      (pokemon: PlayerPokemon) =>
+        pokemon.level >= globalScene.getLevelHardCap() ? PartyUiHandler.NoEffectMessage : null,
     );
   }
 
@@ -911,7 +912,10 @@ export class PokemonLevelIncrementModifierType extends PokemonModifierType {
     if (hasCandyJar) {
       levels += hasCandyJar.stackCount;
     }
-    return i18next.t("modifierType:ModifierType.PokemonLevelIncrementModifierType.description", { levels });
+    return (
+      i18next.t("modifierType:ModifierType.PokemonLevelIncrementModifierType.description", { levels })
+      + apHooks.getLevelHardCapInfo()
+    );
   }
 }
 
@@ -926,7 +930,10 @@ export class AllPokemonLevelIncrementModifierType extends ModifierType {
     if (hasCandyJar) {
       levels += hasCandyJar.stackCount;
     }
-    return i18next.t("modifierType:ModifierType.AllPokemonLevelIncrementModifierType.description", { levels });
+    return (
+      i18next.t("modifierType:ModifierType.AllPokemonLevelIncrementModifierType.description", { levels })
+      + apHooks.getLevelHardCapInfo()
+    );
   }
 }
 

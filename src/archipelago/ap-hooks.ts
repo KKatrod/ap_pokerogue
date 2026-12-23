@@ -10,6 +10,8 @@ export interface ApSessionState {
   runBonusDelivered: number[];
   /** League (Elite Four and Champion) of the run, once its first battle was drawn (Trainersanity) */
   league?: number | undefined;
+  /** Next biome of the run, chosen with Archipelakazam (Teleport) */
+  teleportBiome?: number | undefined;
 }
 
 export interface ApHooks {
@@ -37,6 +39,8 @@ export interface ApHooks {
   getForcedMysteryEncounter(waveIndex: number): number | null;
   /** Text added after the biome and floor (Dexsanity Pokémon left in the biome), or null */
   getBiomeInfo(biomeId: number): string | null;
+  /** Text added to the description of the Rare Candies (highest level they can reach), empty outside the Archipelago mode */
+  getLevelHardCapInfo(): string;
   /** Label of the shop screen (Archipelago shop items left to buy), or null */
   getShopInfo(waveIndex: number): string | null;
 }
@@ -55,5 +59,6 @@ export const apHooks: ApHooks = {
   onPokemonObtained: () => {},
   getForcedMysteryEncounter: () => null,
   getBiomeInfo: () => null,
+  getLevelHardCapInfo: () => "",
   getShopInfo: () => null,
 };

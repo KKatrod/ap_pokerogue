@@ -71,11 +71,10 @@ def hint_trainer_wave(key: str, blitz: bool) -> int:
 
 
 # Fate encounter: hints prepared at generation
-# A progression item of another player is hinted only if its owner has at most this many copies of it (no Triforce
-# Pieces or puzzle pieces)
-FATE_RARE_ITEM_MAX_COPIES = 3
 # At most this many hints of each kind in the slot data (one is used per run)
 FATE_MAX_HINTS = 60
+# Items of this player listed for each region hint (the first one not received yet is told)
+FATE_MAX_ITEMS_PER_REGION = 20
 
 # Relative weights of the egg fillers
 EGG_WEIGHTS = {
@@ -248,43 +247,6 @@ def shop_item_wave(index: int, per_tier: int, tier_waves: List[int] = SHOP_TIER_
     if tier >= len(tier_waves):
         return None
     return tier_waves[tier]
-
-
-def adventure_part(sphere: int, total: int) -> int:
-    """Third of the spheres (1: early, 2: middle, 3: late) where the sphere lies"""
-    return min(3, max(1, -(-3 * sphere // max(total, 1))))
-
-
-def get_multiworld_spheres(multiworld) -> tuple:
-    """
-    Spheres of the multiworld, like the spoiler: (sphere of each filled location, sphere where each player reaches
-    their goal or None, number of spheres). Computed once per generation, for every PokeRogue world.
-    """
-    cached = getattr(multiworld, "_pokerogue_spheres", None)
-    if cached is not None:
-        return cached
-    players = [player for player in multiworld.player_ids if player not in multiworld.groups]
-    state = CollectionState(multiworld)
-    remaining = set(multiworld.get_filled_locations())
-    sphere_of: Dict[Location, int] = {}
-    goal_sphere: Dict[int, Optional[int]] = {
-        player: 0 if multiworld.completion_condition[player](state) else None for player in players}
-    sphere = 0
-    while remaining:
-        reachable = {location for location in remaining if location.can_reach(state)}
-        if not reachable:
-            break
-        sphere += 1
-        for location in reachable:
-            sphere_of[location] = sphere
-            state.collect(location.item, True, location)
-        remaining -= reachable
-        for player in players:
-            if goal_sphere[player] is None and multiworld.completion_condition[player](state):
-                goal_sphere[player] = sphere
-    result = (sphere_of, goal_sphere, sphere)
-    multiworld._pokerogue_spheres = result
-    return result
 
 
 class PokeRogueItem(Item):
@@ -959,71 +921,24 @@ class PokeRogueWorld(World):
 
     def get_fate_data(self) -> Dict[str, object]:
         """
-        Fate encounter: where this player's passes are, when rare progression items of other players are found,
-        regions holding one of those items, and the players reaching their goal first and last (generation order,
-        like the spoiler)
+        Fate encounter: where this player's passes are, where this player's world holds a progression item (and for
+        whom), and the regions of the other worlds holding a progression item of this player
         """
         if not self.options.fate_encounter.value:
             return {"fate_encounter": False}
-        sphere_of, goal_sphere, total = get_multiworld_spheres(self.multiworld)
         locations = [location for location in self.multiworld.get_filled_locations()
                      if location.address is not None and location.item is not None and location.item.code is not None]
+        locations.sort(key=lambda location: (location.player, location.address))
+        self.random.shuffle(locations)
 
         pass_names = {FLOOR_PASS, END_PASS} | set(BIOME_PASSES.values())
         passes = [location for location in locations
                   if location.item.player == self.player and location.item.name in pass_names]
-        passes.sort(key=lambda location: (location.player, location.address))
-        self.random.shuffle(passes)
 
-        # Rare progression items of other players (a few copies at most), each told once: the part of the
-        # adventure (third of the spheres) of its first copy
-        copies = Counter((location.item.player, location.item.name) for location in locations)
-        first_sphere: Dict[tuple, int] = {}
-        for location in locations:
-            key = (location.item.player, location.item.name)
-            if (location.item.advancement and location.item.player != self.player
-                    and copies[key] <= FATE_RARE_ITEM_MAX_COPIES and location in sphere_of):
-                first_sphere[key] = min(first_sphere.get(key, sphere_of[location]), sphere_of[location])
-        rare_items = sorted(first_sphere)
-        # Items of other games first
-        other_games = [key for key in rare_items if self.multiworld.game[key[0]] != GAME_NAME]
-        rare_items = other_games or rare_items
-        self.random.shuffle(rare_items)
+        # The items that exist in many copies for a goal (Zygarde Cells, Triforce Pieces...) come last
+        local = [location for location in locations if location.player == self.player and location.item.advancement]
+        local.sort(key=lambda location: ItemClassification.skip_balancing in location.item.classification)
 
-        # Regions of the other players' worlds (the generic "Menu" regions left out): the region and its world, and
-        # how many progression items it holds (none at times). The biggest regions (most checks) first, one player
-        # after the other so the hints of the runs vary the players.
-        progression_in: Counter = Counter()
-        size_of: Counter = Counter()
-        for location in locations:
-            region = location.parent_region
-            if location.player == self.player or region is None or region.name.lower() == "menu":
-                continue
-            region_key = (location.player, region.name)
-            size_of[region_key] += 1
-            if location.item.advancement:
-                progression_in[region_key] += 1
-        by_player: Dict[int, List[tuple]] = {}
-        for region_key in sorted(size_of):
-            by_player.setdefault(region_key[0], []).append(region_key)
-        players = sorted(by_player)
-        self.random.shuffle(players)
-        for player in players:
-            self.random.shuffle(by_player[player])  # random order among regions of the same size (stable sort)
-            by_player[player].sort(key=lambda key: -size_of[key])
-        region_hints = []
-        for rank in range(max((len(regions) for regions in by_player.values()), default=0)):
-            for player in players:
-                if rank < len(by_player[player]):
-                    region_key = by_player[player][rank]
-                    region_hints.append({
-                        "region": region_key[1], "world": region_key[0], "game": self.multiworld.game[region_key[0]],
-                        "count": progression_in[region_key],
-                    })
-
-        goal_players = {player: sphere for player, sphere in goal_sphere.items() if sphere is not None}
-        first = min(goal_players.values(), default=None)
-        last = max(goal_players.values(), default=None)
         return {
             "fate_encounter": True,
             "fate_pass_hints": [
@@ -1032,18 +947,48 @@ class PokeRogueWorld(World):
                  "game": self.multiworld.game[location.player]}
                 for location in passes[:FATE_MAX_HINTS]
             ],
-            "fate_sphere_hints": [
-                # Only the part of the adventure is told (1: first third of the spheres, 2: second, 3: last)
-                {"item": name, "owner": owner, "part": adventure_part(first_sphere[(owner, name)], total)}
-                for owner, name in rare_items[:FATE_MAX_HINTS]
-            ],
-            "fate_region_hints": region_hints[:FATE_MAX_HINTS],
-            "fate_goal_order": {
-                # Only the players: neither their sphere nor the number of spheres
-                "first": sorted(p for p, sphere in goal_players.items() if sphere == first),
-                "last": sorted(p for p, sphere in goal_players.items() if sphere == last),
-            },
+            # The item is not in the hint, only its owner
+            "fate_local_hints": [{"location_id": location.address, "owner": location.item.player}
+                                 for location in local[:FATE_MAX_HINTS]],
+            "fate_item_region_hints": self.get_fate_region_hints(locations),
         }
+
+    def get_fate_region_hints(self, locations: List[Location]) -> List[Dict[str, object]]:
+        """
+        Regions of the other worlds holding progression items of this player: these items, and how many progression
+        items the region holds in all. With the Zygarde hunt, the regions with Zygarde Cores or Cells come first. One
+        player after the other, so the hints of the runs vary the worlds; the generic "Menu" regions come last,
+        without their name.
+        """
+        def is_zygarde(location: Location) -> bool:
+            return self.has_goal(Goal.option_zygarde_hunt) and location.item.name in (ZYGARDE_CORE, ZYGARDE_CELL)
+
+        count_in: Counter = Counter()
+        own_in: Dict[tuple, List[Location]] = {}
+        for location in locations:
+            if location.player == self.player or not location.item.advancement:
+                continue
+            region = location.parent_region.name if location.parent_region else ""
+            key = (location.player, "" if region.lower() == "menu" else region)
+            count_in[key] += 1
+            if location.item.player == self.player:
+                own_in.setdefault(key, []).append(location)
+
+        rank_of_player: Counter = Counter()
+        ranked = []
+        # `own_in` is in a random order, like the locations
+        for key, own in own_in.items():
+            own.sort(key=lambda location: (not is_zygarde(location), location.item.name != ZYGARDE_CORE))
+            group = (not key[1], not is_zygarde(own[0]))
+            ranked.append((*group, rank_of_player[(key[0], group)], key))
+            rank_of_player[(key[0], group)] += 1
+        ranked.sort(key=lambda entry: entry[:3])
+        return [
+            {"region": key[1], "world": key[0], "game": self.multiworld.game[key[0]], "count": count_in[key],
+             "items": [{"item": location.item.name, "location_id": location.address}
+                       for location in own_in[key][:FATE_MAX_ITEMS_PER_REGION]]}
+            for *_, key in ranked[:FATE_MAX_HINTS]
+        ]
 
     def get_trainer_hint_locations(self) -> Dict[str, int]:
         """

@@ -2,6 +2,7 @@
 Builds the trainer sprites of the Archipelago encounters from their PNG files in archipelago/tools:
 - katrod_sprite.png -> src/archipelago/ap-katrod-sprite.ts (Katrod encounter)
 - oak_sprite.png -> src/archipelago/ap-oak-sprite.ts (Professor Oak encounter)
+- old_master_sprite.png -> src/archipelago/ap-old-master-sprite.ts (Old Master encounter)
 Each sprite is trimmed (and scaled down when taller than 76 px, the tallest that fits above its platform) and placed in
 a source frame like the trainer sprites of the game (80x80 at least, feet at the bottom). Run: python archipelago/tools/make_trainer_sprites.py
 """
@@ -25,6 +26,8 @@ SPRITES = [
      "Katrod, the trainer of the Katrod encounter"),
     ("oak_sprite.png", "ap-oak-sprite.ts", "AP_OAK_SPRITE", "ap_oak",
      "Professor Oak, of the Professor Oak encounter"),
+    ("old_master_sprite.png", "ap-old-master-sprite.ts", "AP_OLD_MASTER_SPRITE", "ap_old_master",
+     "The old lady of the Old Master encounter"),
 ]
 
 

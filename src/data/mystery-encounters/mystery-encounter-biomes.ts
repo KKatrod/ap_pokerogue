@@ -1,6 +1,7 @@
 import { ArchipelagoFateEncounter } from "#app/archipelago/ap-fate-encounter";
 import { ArchipelagoKatrodEncounter } from "#app/archipelago/ap-katrod-encounter";
 import { ArchipelagoOakEncounter } from "#app/archipelago/ap-oak-encounter";
+import { ArchipelagoOldMasterEncounter } from "#app/archipelago/ap-old-master-encounter";
 import { BiomeId } from "#enums/biome-id";
 import { MysteryEncounterType } from "#enums/mystery-encounter-type";
 import { ATrainersTestEncounter } from "#mystery-encounters/a-trainers-test-encounter";
@@ -280,6 +281,8 @@ export function initMysteryEncounters() {
   // Archipelago mode only (see its scene requirement), in any biome
   allMysteryEncounters[MysteryEncounterType.ARCHIPELAGO_KATROD] = ArchipelagoKatrodEncounter;
   allMysteryEncounters[MysteryEncounterType.ARCHIPELAGO_OAK] = ArchipelagoOakEncounter;
+  // Archipelago mode only, in any biome but the Town (the End has no encounters)
+  allMysteryEncounters[MysteryEncounterType.ARCHIPELAGO_OLD_MASTER] = ArchipelagoOldMasterEncounter;
 
   // Add extreme encounters to biome map
   extremeBiomeEncounters.forEach(encounter => {
@@ -326,6 +329,9 @@ export function initMysteryEncounters() {
         biomeEncounters.push(encounter);
       }
     });
+    if (biome !== BiomeId.TOWN && !biomeEncounters.includes(MysteryEncounterType.ARCHIPELAGO_OLD_MASTER)) {
+      biomeEncounters.push(MysteryEncounterType.ARCHIPELAGO_OLD_MASTER);
+    }
 
     _encounterBiomeTableLog += `${getBiomeName(biome).toUpperCase()}: [${biomeEncounters
       .map(type => MysteryEncounterType[type].toString().toLowerCase())

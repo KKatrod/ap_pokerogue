@@ -423,7 +423,7 @@ function getKatrodPartyConfig(): EnemyPartyConfig {
 }
 
 /** Number of rewards the shop offers (3, more with the items that add some), like `SelectModifierPhase` */
-function getRewardCount(): number {
+export function getRewardCount(): number {
   const count = new NumberHolder(3);
   globalScene.applyModifiers(ExtraModifierModifier, true, count);
   globalScene.applyModifiers(TempExtraModifierModifier, true, count);

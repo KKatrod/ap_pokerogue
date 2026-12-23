@@ -109,6 +109,9 @@ export const FAKE_TITLE_LOGO_CHANCE = 10000;
  */
 export const RARE_CANDY_FRIENDSHIP_CAP = 200;
 
+/** Archipelago mode: highest level reached with Rare Candies, relative to the level cap of the floor */
+export const ARCHIPELAGO_LEVEL_HARD_CAP_FACTOR = 1.05;
+
 /**
  * The maximum number of cost reduction upgrades that can be bought with candy.
  */

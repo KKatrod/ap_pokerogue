@@ -1,22 +1,18 @@
+import { formatBiomeChoice } from "#app/archipelago/ap-biome-choice";
 import { apText } from "#app/archipelago/ap-messages";
-import { type BiomeChoiceHint, getBiomeChoiceHints } from "#app/archipelago/ap-tracker";
+import { getBiomeChoiceHints } from "#app/archipelago/ap-tracker";
 import { archipelago } from "#app/archipelago/archipelago";
 import { timedEventManager } from "#app/global-event-manager";
 import { globalScene } from "#app/global-scene";
-import { settings } from "#app/global-settings-manager";
 import { getDailyForcedBiomes } from "#data/daily-seed/daily-run";
 import { allBiomes } from "#data/data-lists";
-import { getTypeDamageMultiplierColor } from "#data/type";
 import { BiomeId } from "#enums/biome-id";
 import { ChallengeType } from "#enums/challenge-type";
-import { TextStyle } from "#enums/text-style";
-import { TypeHints } from "#enums/type-hints";
 import { UiMode } from "#enums/ui-mode";
 import { MapModifier, MoneyInterestModifier } from "#modifiers/modifier";
 import { BattlePhase } from "#phases/battle-phase";
 import type { BiomeLinks } from "#types/biomes";
 import type { OptionSelectItem, OptionSelectModeConfig } from "#types/ui-types";
-import { getTextColor } from "#ui/text";
 import { applyChallenges } from "#utils/challenge-utils";
 import { BooleanHolder, getBiomeName, randSeedInt, randSeedItem } from "#utils/common";
 import { enumValueToKey } from "#utils/enums";
@@ -47,6 +43,19 @@ export class SelectBiomePhase extends BattlePhase {
     const forcedBiomes = getDailyForcedBiomes()?.filter(b => b !== currentBiome);
     if (forcedBiomes != null && forcedBiomes.length === 1) {
       this.setNextBiomeAndEnd(forcedBiomes[0]);
+      return;
+    }
+
+    // Archipelago: the biome chosen with Archipelakazam (Teleport) replaces the links, the Map and the Fly Ticket
+    const teleportBiome = gameMode.isArchipelago ? archipelago.takeTeleportBiome(currentBiome) : null;
+    if (teleportBiome !== null) {
+      globalScene.ui.showText(
+        apText("biomeTeleport", { biome: getBiomeName(teleportBiome) }),
+        null,
+        () => this.setNextBiomeAndEnd(teleportBiome),
+        null,
+        true,
+      );
       return;
     }
 
@@ -221,23 +230,5 @@ export class SelectBiomePhase extends BattlePhase {
     }
     globalScene.phaseManager.unshiftNew("SwitchBiomePhase", nextBiome);
     this.end();
-  }
-}
-
-/**
- * Archipelago: name of a biome in the biome choice. Green: never visited, red: all its checks are done, usual color:
- * visited, with checks left. In italics: offered only thanks to the Fly Ticket.
- */
-function formatBiomeChoice(name: string, hint: BiomeChoiceHint | undefined, flyOnly: boolean): string {
-  const label = flyOnly ? `[i]${name}[/i]` : name;
-  switch (hint) {
-    case "new": {
-      const highContrast = settings.display.typeHintsMode === TypeHints.HIGH_CONTRAST;
-      return `[color=${getTypeDamageMultiplierColor(2, "offense", highContrast)}]${label}[/color]`;
-    }
-    case "done":
-      return `[color=${getTextColor(TextStyle.MOVE_PP_EMPTY)}]${label}[/color]`;
-    default:
-      return label;
   }
 }

@@ -55,6 +55,12 @@ import {
 } from "./ap-katrod-sprite";
 import { apText } from "./ap-messages";
 import { AP_OAK_SPRITE_DATA_URI, AP_OAK_SPRITE_FRAME, AP_OAK_SPRITE_KEY, AP_OAK_SPRITE_SOURCE } from "./ap-oak-sprite";
+import {
+  AP_OLD_MASTER_SPRITE_DATA_URI,
+  AP_OLD_MASTER_SPRITE_FRAME,
+  AP_OLD_MASTER_SPRITE_KEY,
+  AP_OLD_MASTER_SPRITE_SOURCE,
+} from "./ap-old-master-sprite";
 import { AP_LEAGUES, AP_TRAINERS, getApTrainerName, LEAGUE_WAVES } from "./ap-trainers";
 import { BLITZ_GYM_WAVES } from "./blitz";
 
@@ -354,10 +360,11 @@ interface ApProfile {
   hintedLocations?: number[];
   /** Eggs of the Archipelago profile: they hatch during Archipelago runs */
   eggs?: Egg[];
-  /** "See the Fate" encounter: indices (in the slot data lists) of the pass and key item hints already given */
+  /** "See the Fate" encounter: indices (in the slot data lists) of the hints already given */
   fateShownPasses?: number[];
-  fateShownSpheres?: number[];
-  fateShownRegions?: number[];
+  /** Same for the hints about this world (since apworld 0.24) */
+  fateShownLocals?: number[];
+  fateShownItemRegions?: number[];
   /** Biomes whose 10 floors were cleared at least once (in any run): the destinations of the Fly Ticket */
   visitedBiomes?: number[];
   /** Biomes entered at least once (in any run), even if their 10 floors were not cleared */
@@ -374,25 +381,24 @@ interface ApFatePassHint {
   game: string;
 }
 
-/** Hint of the "See the Fate" encounter about a rare progression item of another player (`fate_sphere_hints`) */
-/** "Find the way": a region holding a rare progression item, from the slot data */
+/** "An important item": a location of this world holding a progression item (`fate_local_hints`) */
+interface ApFateLocalHint {
+  location_id: number;
+  /** Player who needs the item */
+  owner: number;
+}
+
+/** "Find the way": a region of another world holding progression items of this player (`fate_item_region_hints`) */
 interface ApFateRegionHint {
+  /** Empty for the generic region of a world, whose name says nothing */
   region: string;
   /** Player whose world holds the region */
   world: number;
   game: string;
-  /** Progression items in the region (0 at times) */
+  /** Progression items in the region, all players included */
   count: number;
-}
-
-interface ApFateSphereHint {
-  item: string;
-  owner: number;
-  /** Part of the adventure of its first copy: 1 first third of the spheres, 2 second, 3 last */
-  part?: number;
-  /** Seeds of apworld 0.14: the sphere (and the number of spheres) instead of the part */
-  sphere?: number;
-  total?: number;
+  /** Items of this player in the region, by priority */
+  items: { item: string; location_id: number }[];
 }
 
 interface ApLastConnection {
@@ -581,6 +587,16 @@ export function ensureOakSpriteTexture(): void {
   ensureSingleFrameAtlas(AP_OAK_SPRITE_KEY, AP_OAK_SPRITE_DATA_URI, AP_OAK_SPRITE_FRAME, AP_OAK_SPRITE_SOURCE);
 }
 
+/** Registers the old lady of the Old Master encounter */
+export function ensureOldMasterSpriteTexture(): void {
+  ensureSingleFrameAtlas(
+    AP_OLD_MASTER_SPRITE_KEY,
+    AP_OLD_MASTER_SPRITE_DATA_URI,
+    AP_OLD_MASTER_SPRITE_FRAME,
+    AP_OLD_MASTER_SPRITE_SOURCE,
+  );
+}
+
 /** Registers the Archipelago item icon texture (once the game textures are available) */
 export function ensureArchipelagoIconTexture(): void {
   const textures = globalScene?.textures;
@@ -615,6 +631,8 @@ export class ArchipelagoManager {
   private runBonusDelivered = new Set<number>();
   /** Trainersanity: league of the run (index in `AP_LEAGUES`), once its first battle was drawn */
   private runLeague: number | null = null;
+  /** Next biome of the run, chosen with Archipelakazam (Teleport) */
+  private teleportBiome: BiomeId | null = null;
   /** Trainers with a Trainersanity check, cached for the slot data they come from */
   private trainersanityTrainers: { source: Record<string, any>; types: Set<TrainerType> } | null = null;
   private shopCache: { wave: number; options: ModifierTypeOption[] } | null = null;
@@ -667,6 +685,8 @@ export class ArchipelagoManager {
     apHooks.isExtraLeaderWave = wave => this.active && this.hasExtraLeader(wave);
     apHooks.getUnbeatenTrainers = types => (this.active ? this.getUnbeatenTrainers(types) : []);
     apHooks.getLeagueTrainer = wave => (this.active ? this.drawLeagueTrainer(wave) : null);
+    apHooks.getLevelHardCapInfo = () =>
+      globalScene.gameMode?.isArchipelago ? ` ${apText("levelHardCap", { level: globalScene.getLevelHardCap() })}` : "";
     apHooks.onPokemonObtained = (speciesId, newCatch) => this.onPokemonObtained(speciesId, newCatch);
     apHooks.getForcedMysteryEncounter = wave => {
       if (!this.active) {
@@ -826,6 +846,7 @@ export class ArchipelagoManager {
     ensureFateSpriteTexture();
     ensureKatrodSpriteTexture();
     ensureOakSpriteTexture();
+    ensureOldMasterSpriteTexture();
     this.active = true;
     // Starters hatched from the Archipelago eggs since the last time get the bonuses too
     this.applyStarterBonuses();
@@ -851,6 +872,7 @@ export class ArchipelagoManager {
   startNewRun(): void {
     this.runBonusDelivered.clear();
     this.runLeague = null;
+    this.teleportBiome = null;
     this.shopCache = null;
     this.waveBiome = null;
     this.pendingDeathLinks = [];
@@ -867,12 +889,14 @@ export class ArchipelagoManager {
       slotName: this.profile.slotName,
       runBonusDelivered: [...this.runBonusDelivered],
       league: this.runLeague ?? undefined,
+      teleportBiome: this.teleportBiome ?? undefined,
     };
   }
 
   restoreSessionState(state: ApSessionState | undefined): void {
     this.runBonusDelivered = new Set(state?.runBonusDelivered ?? []);
     this.runLeague = state?.league ?? null;
+    this.teleportBiome = (state?.teleportBiome as BiomeId | undefined) ?? null;
     this.shopCache = null;
   }
 
@@ -1115,6 +1139,31 @@ export class ArchipelagoManager {
     return (this.profile.visitedBiomes ?? [])
       .filter(b => b !== currentBiome && b !== BiomeId.END && BIOME_IDS.has(b) && this.hasBiomePass(b as BiomeId))
       .map(b => b as BiomeId);
+  }
+
+  /* ------------------------------------------------- Teleport of Archipelakazam */
+
+  /** The biomes Archipelakazam can teleport the team to: all the unlocked ones, but the current one and the End */
+  getTeleportBiomes(currentBiome: BiomeId): BiomeId[] {
+    return [...BIOME_IDS]
+      .map(b => b as BiomeId)
+      .filter(b => b !== currentBiome && b !== BiomeId.END && this.hasBiomePass(b))
+      .sort((a, b) => getBiomeName(a).localeCompare(getBiomeName(b)));
+  }
+
+  /** Sets the next biome of the run (saved with the session) */
+  setTeleportBiome(biome: BiomeId): void {
+    this.teleportBiome = biome;
+  }
+
+  /**
+   * The next biome chosen with Archipelakazam, once
+   * @returns `null` without one, or when the team is already there (Teleporting Hijinks encounter in the meantime)
+   */
+  takeTeleportBiome(currentBiome: BiomeId): BiomeId | null {
+    const biome = this.teleportBiome;
+    this.teleportBiome = null;
+    return biome === currentBiome ? null : biome;
   }
 
   /* ------------------------------------------------------------ Starter points */
@@ -1994,11 +2043,7 @@ export class ArchipelagoManager {
       return apText("fateNothing");
     }
     const shown = new Set(this.profile.fateShownPasses ?? []);
-    const floorPassId = AP_BASE_ID + (apData.items.find(i => i.category === ApItemCategory.GATE)?.offset ?? 0);
-    const missing = (hint: ApFatePassHint) =>
-      hint.item_id === floorPassId
-        ? this.getFloorPassCount() < this.getFinalWave() / AP_GATE_INTERVAL - 1
-        : !this.receivedItems.some(i => i.item === hint.item_id);
+    const missing = (hint: ApFatePassHint) => !this.isItemReceivedFrom(hint.finder, hint.location_id);
     const indices = hints.map((_, i) => i);
     const index =
       indices.find(i => !shown.has(i) && missing(hints[i]))
@@ -2018,79 +2063,111 @@ export class ArchipelagoManager {
     });
   }
 
-  /** "A key item": when a rare progression item of another player is found (third of the spheres), a different one each run */
-  takeFateSphereHint(): string {
-    const hints: ApFateSphereHint[] = Array.isArray(this.slotData.fate_sphere_hints)
-      ? this.slotData.fate_sphere_hints
-      : [];
-    if (!this.profile || hints.length === 0) {
-      return apText("fateNothing");
+  /** Whether the item at this location of a world was already found and sent to this player */
+  private isItemReceivedFrom(finder: number, locationId: number): boolean {
+    return this.receivedItems.some(i => i.player === finder && i.location === locationId);
+  }
+
+  /** What Archipelakazam sees instead, when it has nothing to tell about the question asked */
+  private getFateFallback(hint: string): string {
+    if (hint === apText("fateNothing")) {
+      return hint;
     }
-    const shown = new Set(this.profile.fateShownSpheres ?? []);
-    const index = hints.findIndex((_, i) => !shown.has(i));
-    const chosen = index >= 0 ? index : Math.floor(Math.random() * hints.length);
-    const hint = hints[chosen];
-    this.profile.fateShownSpheres = [...shown, chosen];
-    this.saveProfile();
-    // Only the part of the adventure: neither the location nor the sphere
-    const part =
-      hint.part
-      ?? (hint.sphere && hint.total ? Math.min(3, Math.max(1, Math.ceil((3 * hint.sphere) / hint.total))) : 2);
-    const key = part <= 1 ? "fateSphere1" : part === 2 ? "fateSphere2" : "fateSphere3";
-    return apText(key, { item: hint.item, owner: this.client.getPlayerName(hint.owner) });
+    return apText("fateInstead", { hint });
   }
 
   /**
-   * "Find the way": a region of a world holding a rare progression item, how many progression items it holds and
-   * one of the rare ones (never its location), a different region each run
+   * "An important item": a location of this world holding a progression item, and the player who needs it (never the
+   * item itself), a different one each run
    */
-  takeFateRegionHint(): string {
-    const hints: ApFateRegionHint[] = Array.isArray(this.slotData.fate_region_hints)
-      ? this.slotData.fate_region_hints
+  takeFateLocalHint(): string {
+    return this.pickFateLocalHint() ?? this.getFateFallback(this.takeFatePassHint());
+  }
+
+  private pickFateLocalHint(): string | null {
+    const hints: ApFateLocalHint[] = Array.isArray(this.slotData.fate_local_hints)
+      ? this.slotData.fate_local_hints
       : [];
-    if (!this.profile || hints.length === 0) {
-      return apText("fateNothing");
+    if (!this.profile) {
+      return null;
     }
-    const shown = new Set(this.profile.fateShownRegions ?? []);
-    const index = hints.findIndex((_, i) => !shown.has(i));
-    const chosen = index >= 0 ? index : Math.floor(Math.random() * hints.length);
-    const hint = hints[chosen];
-    this.profile.fateShownRegions = [...shown, chosen];
+    const shown = new Set(this.profile.fateShownLocals ?? []);
+    const useful = hints
+      .map((_, i) => i)
+      .filter(i => !this.isLocationChecked(hints[i].location_id) && this.describeLocation(hints[i].location_id));
+    // Everything was already told: again one of those not done yet
+    const index = useful.find(i => !shown.has(i)) ?? useful[0];
+    if (index === undefined) {
+      return null;
+    }
+    this.profile.fateShownLocals = [...shown.add(index)];
     this.saveProfile();
-    let key: "fateRegion" | "fateRegionOne" | "fateRegionNone" = "fateRegion";
-    if (hint.count === 0) {
-      key = "fateRegionNone";
-    } else if (hint.count === 1) {
-      key = "fateRegionOne";
-    }
-    // Only the number of progression items (the hints of older seeds also name one of them: left out)
-    return apText(key, {
-      region: hint.region,
-      player: this.client.getPlayerName(hint.world),
-      game: hint.game,
-      count: hint.count,
+    const { location_id, owner } = hints[index];
+    return apText(owner === this.client.connected?.slot ? "fateLocalOwn" : "fateLocal", {
+      owner: this.client.getPlayerName(owner),
+      place: this.getFatePlace(location_id),
     });
   }
 
-  /** "The winners": the players reaching their goal first and last in the generation (spoiler) order */
-  getFateGoalText(): string {
-    const order = this.slotData.fate_goal_order;
-    if (!(order && Array.isArray(order.first) && order.first.length > 0 && Array.isArray(order.last))) {
-      return apText("fateNothing");
+  /** "at floor 12", "in the hands of Brock"... */
+  private getFatePlace(locationId: number): string {
+    const { key, floor, biomeId, speciesId, trainerType } = this.describeLocation(locationId)!;
+    switch (key) {
+      case "hintFloor":
+        return apText("fatePlaceFloor", { floor });
+      case "hintBiomeFloor":
+        return apText("fatePlaceBiome", { floor, zone: getBiomeName(biomeId!) });
+      case "hintShop": {
+        const tier = this.getShopTierWaves().indexOf(floor) + 1;
+        return apText(this.getShopItemsPerTier() > 0 ? "fatePlaceShopTier" : "fatePlaceShop", { tier, floor });
+      }
+      case "hintDex":
+        return apText("fatePlaceDex", { pokemon: speciesDataRegistry.getSpecies(speciesId!).name });
+      case "hintTrainer":
+        return apText(AP_TRAINERS.get(trainerType!)?.kind === "class" ? "fatePlaceTrainerClass" : "fatePlaceTrainer", {
+          trainer: getApTrainerName(trainerType!),
+        });
     }
-    // Only the names: "A, B and C"
-    const names = (players: number[]) => {
-      const list = players.map(p => this.client.getPlayerName(p));
-      return list.length > 1 ? `${list.slice(0, -1).join(", ")} ${apText("nameListAnd")} ${list.at(-1)}` : list[0];
-    };
-    const first: number[] = order.first;
-    const last: number[] = order.last;
-    if (first.length === last.length && first.every(p => last.includes(p))) {
-      // Everyone reaches their goal at the same time
-      return apText("fateGoalTie", { players: names(first) });
+  }
+
+  /**
+   * "Find the way": a region of another world holding a progression item of this player not received yet, and how many
+   * other progression items it holds, a different region each run
+   */
+  takeFateRegionHint(): string {
+    // Nothing in the other worlds (or no other world): something about this one
+    return this.pickFateRegionHint() ?? this.getFateFallback(this.pickFateLocalHint() ?? this.takeFatePassHint());
+  }
+
+  private pickFateRegionHint(): string | null {
+    const hints: ApFateRegionHint[] = Array.isArray(this.slotData.fate_item_region_hints)
+      ? this.slotData.fate_item_region_hints
+      : [];
+    if (!this.profile) {
+      return null;
     }
-    // The verb agrees with several first players (in French)
-    return apText(first.length > 1 ? "fateGoalPlural" : "fateGoal", { first: names(first), last: names(last) });
+    const shown = new Set(this.profile.fateShownItemRegions ?? []);
+    const getItem = ({ world, items }: ApFateRegionHint) =>
+      items.find(i => !this.isItemReceivedFrom(world, i.location_id));
+    const useful = hints.map((_, i) => i).filter(i => getItem(hints[i]));
+    const index = useful.find(i => !shown.has(i)) ?? useful[0];
+    if (index === undefined) {
+      return null;
+    }
+    this.profile.fateShownItemRegions = [...shown.add(index)];
+    this.saveProfile();
+    const hint = hints[index];
+    const others = hint.count - 1;
+    const place = apText(hint.region ? "fateRegionPlace" : "fateWorldPlace", {
+      region: hint.region,
+      player: this.client.getPlayerName(hint.world),
+      game: hint.game,
+    });
+    return apText(others > 1 ? "fateRegion" : others === 1 ? "fateRegionOne" : "fateRegionAlone", {
+      item: getItem(hint)!.item,
+      place,
+      count: others,
+    });
   }
 
   /* ---------------------------------------------------------------- DeathLink */

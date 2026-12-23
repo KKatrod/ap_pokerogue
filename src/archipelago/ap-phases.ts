@@ -18,11 +18,13 @@ import { Unlockables } from "#enums/unlockables";
 import { WeatherType } from "#enums/weather-type";
 import type { Pokemon } from "#field/pokemon";
 import {
+  AllPokemonLevelIncrementModifierType,
   FusePokemonModifierType,
   type ModifierType,
   PokemonAllMovePpRestoreModifierType,
   PokemonHeldItemModifierType,
   PokemonHpRestoreModifierType,
+  PokemonLevelIncrementModifierType,
   PokemonModifierType,
   PokemonMoveModifierType,
   PokemonPpRestoreModifierType,
@@ -445,10 +447,13 @@ function isUselessDelivery(type: ModifierType, delivery: ApPendingDelivery): boo
 
 /**
  * Whether no Pokémon of the party would get anything from a consumable: HP healed or revived, PP restored, status
- * cured (the party screen would show "It won't have any effect" for every Pokémon). Other items are never useless.
+ * cured, level gained (the party screen would show "It won't have any effect" for every Pokémon). Other items are never useless.
  */
 function isUselessConsumable(type: ModifierType, key: string): boolean {
   const party = globalScene.getPlayerParty();
+  if (type instanceof PokemonLevelIncrementModifierType || type instanceof AllPokemonLevelIncrementModifierType) {
+    return !party.some(p => p.level < globalScene.getLevelHardCap());
+  }
   if (key === "SACRED_ASH") {
     return !party.some(p => p.isFainted());
   }

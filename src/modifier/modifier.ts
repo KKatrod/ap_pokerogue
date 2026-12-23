@@ -2261,10 +2261,15 @@ export class PokemonLevelIncrementModifier extends ConsumablePokemonModifier {
    * Applies {@linkcode PokemonLevelIncrementModifier}
    * @param playerPokemon The {@linkcode PlayerPokemon} that should get levels incremented
    * @param levelCount The amount of levels to increment
-   * @returns always `true`
+   * @returns `false` if the Pokémon cannot gain any level (see {@linkcode BattleScene.getLevelHardCap})
    */
   override apply(playerPokemon: PlayerPokemon, levelCount: NumberHolder = new NumberHolder(1)): boolean {
     globalScene.applyModifiers(LevelIncrementBoosterModifier, true, levelCount);
+
+    levelCount.value = Math.min(levelCount.value, globalScene.getLevelHardCap() - playerPokemon.level);
+    if (levelCount.value <= 0) {
+      return false;
+    }
 
     playerPokemon.level += levelCount.value;
     if (playerPokemon.level <= globalScene.getMaxExpLevel(true)) {

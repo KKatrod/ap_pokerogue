@@ -427,10 +427,10 @@ class ActivePassives(Choice):
 
 class FateEncounter(DefaultOnToggle):
     """Once per run, Archipelakazam offers to "see the fate" (Mystery Encounter, floors 41-99, or 21-49 with Blitz).
-    Choices: where one of your Floor / Biome Passes is, when a rare progression item of another player is found,
-    which players should reach their goal first and last according to the generation (spoiler) order, or a region of
-    another player's world (how many progression items it holds; the biggest regions first, varying the players).
-    Each run gives a different pass hint and a different item hint."""
+    Choices: where one of your Floor / Biome Passes is, where your world holds a progression item (only its owner is
+    told, not the item), a region of another player's world holding one of your progression items (Zygarde Cores
+    and Cells first with the Zygarde hunt), or a teleport: you choose your next biome among the unlocked ones.
+    Each run gives a different hint."""
     display_name = "Fate Encounter"
 
 
