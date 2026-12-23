@@ -67,3 +67,78 @@ SPDX-FileCopyrightText = "NONE"
 path = "favicon.ico"                        # Created by Gonstar (Paid Commission)
 SPDX-FileCopyrightText = "2024 Gonstar"
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+# ---- Archipelago mode ----
+# When several annotations match a file, the last one applies
+
+[[annotations]] # Code, options and generated data
+path = [
+    "archipelago/**",
+    "scripts/archipelago-dex-exporter/**",
+    "src/archipelago/**",
+    "src/ui/containers/ap-*.ts",
+    "src/ui/handlers/ap-*.ts",
+    "src/ui/handlers/archipelago-*.ts",
+    "test/tests/archipelago/**",
+    "test/tests/battle/archipelago-*.ts",
+    "test/tests/mystery-encounter/encounters/archipelago-*.ts",
+]
+SPDX-FileCopyrightText = "2026 Katrod"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]] # Data extracted from the game
+path = [
+    "archipelago/dex-data.json",
+    "archipelago/trainer-data.json",
+    "archipelago/apworld/pokerogue/data.py",
+]
+SPDX-FileCopyrightText = ["2024-2026 Pagefault Games", "2026 Katrod"]
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]] # Documentation, and images made for this mode (Katrod is drawn from the author's own Mii)
+path = [
+    "archipelago/**.md",
+    "archipelago/**.png",
+]
+SPDX-FileCopyrightText = "2026 Katrod"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+[[annotations]] # Katrod sprite, embedded in a source file
+path = "src/archipelago/ap-katrod-sprite.ts"
+SPDX-FileCopyrightText = "2026 Katrod"
+SPDX-License-Identifier = "AGPL-3.0-only AND CC-BY-NC-SA-4.0"
+
+[[annotations]] # Official sprites of the Pokémon games: Professor Oak, Old Master, Zygarde Core and Cell
+path = [
+    "archipelago/tools/oak_sprite.png",
+    "archipelago/tools/old_master_sprite.png",
+    "archipelago/poptracker/**/zygarde_*.png",
+]
+SPDX-FileCopyrightText = "Nintendo, Game Freak, and Creatures Inc."
+SPDX-License-Identifier = "LicenseRef-FAIR-USE"
+
+[[annotations]] # Same sprites, embedded in source files (the Fate sprite is the Mega Alakazam of the game, recoloured)
+path = [
+    "src/archipelago/ap-oak-sprite.ts",
+    "src/archipelago/ap-old-master-sprite.ts",
+    "src/archipelago/ap-fate-sprite.ts",
+]
+SPDX-FileCopyrightText = ["2026 Katrod", "Nintendo, Game Freak, and Creatures Inc."]
+SPDX-License-Identifier = "AGPL-3.0-only AND LicenseRef-FAIR-USE"
+
+[[annotations]] # Archipelago logo, Zygarde Core and Cell, embedded in a source file
+path = "src/archipelago/ap-icon.ts"
+SPDX-FileCopyrightText = [
+    "2026 Katrod",
+    "2022 Krista Corkos and Christopher Wilson",
+    "Nintendo, Game Freak, and Creatures Inc.",
+]
+SPDX-License-Identifier = "AGPL-3.0-only AND LicenseRef-ARCHIPELAGO-LOGO AND LicenseRef-FAIR-USE"
+
+[[annotations]] # Biome chart of the PokéRogue Wiki, under the license of the wiki (see images/maps/CREDITS.md in the pack)
+path = [
+    "archipelago/poptracker/tools/biome_chart_source.png",
+    "archipelago/poptracker/pokerogue_ap/images/maps/biome_chart.png",
+]
+SPDX-FileCopyrightText = "2024-2026 inferno_vulpix, ceimir and moro (PokéRogue Wiki)"
+SPDX-License-Identifier = "CC-BY-SA-4.0"

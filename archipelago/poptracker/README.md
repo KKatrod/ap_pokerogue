@@ -140,6 +140,5 @@ Il écrit le résultat dans `pokerogue_ap/images/maps/biome_chart.png`. La posit
 **Biomes (grid)** montre les mêmes checks sous forme de grille, avec le bloc et le nombre de passes de chaque
 biome. Sans `biome_chart_source.png`, seule la grille est générée.
 
-La source de l'image et ce que l'on sait de sa licence sont notés dans
-`pokerogue_ap/images/maps/CREDITS.md`. Je n'ai pas pu vérifier la licence du wiki : vérifie-la avant de
-diffuser le pack.
+La carte vient du wiki PokeRogue, sous licence CC BY-SA 4.0 : ses auteurs, sa licence et les modifications
+sont notés dans `pokerogue_ap/images/maps/CREDITS.md`, à garder dans le pack quand on le diffuse.
