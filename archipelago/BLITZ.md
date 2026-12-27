@@ -118,7 +118,8 @@ passer avant le Conseil 4, et non au milieu. Ces étages ne croisent aucun comba
 - Les constantes `FINAL_WAVE`, `BLOCK_COUNT`, `SHOP_TIER_WAVES` et `BIOME_DEPTHS` (End au dernier bloc) dépendent
   de `blitz`. Les tables d'ids globales (`LOCATION_TABLE`) restent complètes ; seules les locations de la seed
   changent.
-- **Floor Passes** : `BLOCK_COUNT - 1`, soit 19 en Classic et 9 en Blitz.
+- **Floor Passes** : `BLOCK_COUNT - 1`, soit 19 en Classic et 9 en Blitz (dans le pool, ou donnés au départ avec
+  `start_with_floor_passes`).
 - **Shop items** : même règle qu'aujourd'hui (premier étage du tier, sur plusieurs runs), avec les tiers Blitz.
   `get_shop_item_count` reste plafonné à 7 × `shop_items_per_tier`.
 - **Biome Passes** : `can_reach_biome` limité à `BLOCK_COUNT - 2` changements de biome.

@@ -31,6 +31,7 @@ PokeRogue:
   starting_pokemon: 5
   starting_pokemon_max_cost: 6
   start_with_map: true
+  start_with_floor_passes: false
   pokemon_in_pool: 40
   pokemon_pool_costs: unbiased
   bonus_item_copies: 1

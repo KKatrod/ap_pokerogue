@@ -52,7 +52,8 @@ par étage, 70, 10, 1).
 
 Objets suivis :
 
-- **Progressive Floor Pass** : compteur de 0 à 19 (9 suffisent en Blitz).
+- **Progressive Floor Pass** : compteur de 0 à 19 (9 suffisent en Blitz). Avec `start_with_floor_passes`, ils arrivent
+  avec l'inventaire de départ : le compteur est plein dès la connexion.
 - **Map** : la Map de départ (`start_with_map`) arrive avec l'inventaire de départ, elle est donc aussi
   détectée.
 - **Biome Pass - <Biome>** : un par biome sauf Town et End, soit 33. Ils sont dans le groupe *Biome Passes*,

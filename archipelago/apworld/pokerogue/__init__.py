@@ -821,8 +821,13 @@ class PokeRogueWorld(World):
         location_count = len(self.multiworld.get_unfilled_locations(self.player))
         pool: List[Item] = []
 
-        # Floor passes: one per gate between the first floor block and the last one
-        pool += [self.create_item(FLOOR_PASS) for _ in range(self.get_block_count() - 1)]
+        # Floor passes: one per gate between the first floor block and the last one, in the pool or given from the start
+        floor_passes = [self.create_item(FLOOR_PASS) for _ in range(self.get_block_count() - 1)]
+        if self.options.start_with_floor_passes.value:
+            for item in floor_passes:
+                self.multiworld.push_precollected(item)
+        else:
+            pool += floor_passes
 
         # Biome passes: one per biome except the Town and the End, or the End one only
         if self.uses_biome_passes():

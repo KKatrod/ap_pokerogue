@@ -107,6 +107,30 @@ describe("Archipelago - Goals", () => {
     expect(archipelago.getPendingDeliveries()).toHaveLength(0);
   });
 
+  it.each([
+    { length: "normal", finalWave: 200, passes: 19 },
+    { length: "blitz", finalWave: 100, passes: 9 },
+  ])("start_with_floor_passes ($length): opens every floor, told in a single message", ({ finalWave, passes }) => {
+    useSeed(ApGoal.TRAINER);
+    Object.assign(ap.slotData, { final_wave: finalWave, blitz: finalWave === 100 });
+    expect(archipelago.canAdvanceFrom(10)).toBe(false);
+
+    // The items given from the start come together with the connection
+    receive(...new Array(passes).fill("FLOOR_PASS"));
+    expect(archipelago.getMaxWave()).toBe(finalWave);
+    for (let wave = 10; wave < finalWave; wave += 10) {
+      expect(archipelago.canAdvanceFrom(wave)).toBe(true);
+    }
+    expect(archipelago.consumeAnnouncements()).toHaveLength(1);
+    expect(archipelago.consumeAnnouncements()).toHaveLength(0);
+    expect(archipelago.getPendingDeliveries()).toHaveLength(0);
+
+    // With biome_passes: end_only, the last block still needs its own pass
+    ap.slotData.end_pass = true;
+    expect(archipelago.canAdvanceFrom(finalWave - 20)).toBe(true);
+    expect(archipelago.canAdvanceFrom(finalWave - 10)).toBe(false);
+  });
+
   it("does not complete the goal of the previous slot with the items of a new connection", () => {
     useSeed(ApGoal.ZYGARDE_HUNT);
     // biome-ignore lint/suspicious/noExplicitAny: only the useful part of the packet

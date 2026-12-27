@@ -170,6 +170,15 @@ class StartWithMap(DefaultOnToggle):
     display_name = "Start With Map"
 
 
+class StartWithFloorPasses(Toggle):
+    """Start with every Progressive Floor Pass (19, or 9 with Blitz): no floor is locked, from the first run on. Fillers
+    take their place in the pool. Meant for Dexsanity, Trainersanity or the Zygarde hunt, without being held back by
+    the floors.
+    The Biome Passes are not given: with biome_passes: end_only, the End (and Eternatus) stays locked until its pass is
+    found. Without it, the eternatus goal can be completed from the start."""
+    display_name = "Start With Floor Passes"
+
+
 class BonusItemCopies(Range):
     """Copies of each permanent bonus item (Exp. Share, charms, Amulet Coin...) in the item pool.
     Never more than the game allows to hold (e.g. 5 Exp. Share, 1 Mega Bracelet).
@@ -471,6 +480,7 @@ class PokeRogueOptions(PerGameCommonOptions):
     starting_pokemon: StartingPokemon
     starting_pokemon_max_cost: StartingPokemonMaxCost
     start_with_map: StartWithMap
+    start_with_floor_passes: StartWithFloorPasses
     pokemon_in_pool: PokemonInPool
     pokemon_pool_costs: PokemonPoolCosts
     bonus_item_copies: BonusItemCopies

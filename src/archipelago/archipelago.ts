@@ -764,7 +764,6 @@ export class ArchipelagoManager {
       this.runLeague = null;
     }
     this.slotData = connected.slot_data ?? {};
-    setApGenerations(this.getGenerations());
     this.client.setTags(this.isDeathLinkEnabled() ? ["DeathLink"] : []);
     // The full item list (ReceivedItems, index 0) arrives together with Connected, before the profile is loaded
     this.applyReceivedUnlocks();
@@ -848,6 +847,8 @@ export class ArchipelagoManager {
     ensureOakSpriteTexture();
     ensureOldMasterSpriteTexture();
     this.active = true;
+    // Only while the mode is active: the Mono Generation challenge of the other modes must not be widened
+    setApGenerations(this.getGenerations());
     // Starters hatched from the Archipelago eggs since the last time get the bonuses too
     this.applyStarterBonuses();
     this.profile.eggs ??= [];
